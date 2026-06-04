@@ -1,0 +1,54 @@
+{
+  "reviewer": "simplicity",
+  "model": "opus",
+  "cycle": "C9",
+  "findings": [
+    {
+      "id": "R2-001",
+      "severity": "low",
+      "title": "Deployment IDs duplicated across runbook, results, and deployment.json",
+      "location": "e2e/run-lifecycle.md §1 (table) + e2e/results.md (header)",
+      "description": "The full package/pool/competition/cap IDs, entry fee, prize split, and admin address are transcribed verbatim into the runbook's '§1 Deployed testnet context' table AND (abbreviated) into the results.md header, while frontend/src/config/deployment.json is the authoritative source those IDs are read from. The runbook even states 'All IDs are read from deployment.json', then re-lists every value inline. This is triple-sourcing: a future redeploy that updates deployment.json silently desyncs both markdown copies.",
+      "evidence": "All IDs are read from `frontend/src/config/deployment.json` (verified against chain on the run date).\n| Package | `0x4524ba294efec1f9be04a49f6b5452e999e01ce3340c9830da85809c7c09483a` |",
+      "recommendation": "Keep deployment.json as the single source of truth. In the runbook, replace the full inline ID table with a one-line pointer plus only the run-specific facts not in JSON (live pool state: state=0, round=0). Abbreviated IDs in results.md header are fine as a run snapshot, but drop the redundant full values."
+    },
+    {
+      "id": "R2-002",
+      "severity": "low",
+      "title": "Blocker/fallback rationale repeated in three places",
+      "location": "e2e/results.md §'Decisive run-time facts' + per-scenario 'Not driven (blocker)' notes; e2e/run-lifecycle.md §6",
+      "description": "The same CONFIGURING-pool-blocks-tx-flows explanation is fully restated in results.md's 'Decisive run-time facts' (points 1-3), again in each PARTIAL scenario's 'Not driven (blocker)' paragraph, and a fourth time in run-lifecycle.md §6 'Realistic blockers'. Each PARTIAL section re-derives 'pool is CONFIGURING => gated => verified by tests' from scratch. A reader hits the identical argument 6+ times.",
+      "evidence": "**Not driven (blocker):** the register transaction could not be submitted because the **pool is CONFIGURING** (`RegisterButton` disables when `state !== ACTIVE`).",
+      "recommendation": "State the blocker + honest-fallback policy once (the 'Decisive run-time facts' block already does this well), then have each PARTIAL scenario reference it tersely ('blocked by CONFIGURING — see Decisive fact #1') and list only its scenario-specific covering tests, instead of re-explaining the gating mechanism."
+    },
+    {
+      "id": "R2-003",
+      "severity": "low",
+      "title": "Inconsistent scenario section structure between PASS and PARTIAL entries",
+      "location": "e2e/results.md E-001..E-007 sections",
+      "description": "Scenario reporting format is not uniform. PASS sections (E-001/E-004/E-006) use ad-hoc bold-label prose or tables; PARTIAL sections (E-002/E-003/E-005/E-007) introduce their own bespoke heading set ('Driven live', 'Verified', 'Not driven (blocker)') but apply it unevenly — E-002/E-003 have all three, E-005/E-007 have 'Could not be driven live' + 'Verified by logic + tests' instead, and E-001 adds a unique 'Note (display-only)' block. There is no single template, so scanning for 'what passed / what was the blocker' requires re-reading each section's particular shape.",
+      "evidence": "**Driven live (connected + funded wallet, 1 SUI):**\n...\n**Verified:** the entry-fee amount...\n**Not driven (blocker):** the register transaction...",
+      "recommendation": "Adopt one fixed sub-structure for every E-NNN section (e.g. Driven / Observed / Blocker / Backing tests), even if a field is 'n/a'. Consistent shape lets a reviewer diff scenarios at a glance without re-learning each layout."
+    },
+    {
+      "id": "R2-004",
+      "severity": "info",
+      "title": "C001 fix is the simplest correct idiom — key={pool.currentRound}",
+      "location": "frontend/src/components/AdminPanel.tsx:145",
+      "description": "The remount-on-round-advance fix uses a React key bound to an already-existing field (pool.currentRound is read at line 94 for allResolved), so it introduces zero new state, no manual reset handlers, no useEffect, and no derived constant. This is the lightest correct approach: a heavier manual-reset alternative (lifting ResultsForm state up, or a useEffect clearing inputs on currentRound change) would add a code path to maintain. No simplicity objection — recording as positive confirmation for the lens.",
+      "evidence": "<ResultsForm key={pool.currentRound} pool={pool} competition={competition} onSubmitted={onChanged} />",
+      "recommendation": "No change. Keep the key idiom; do not refactor toward an explicit reset effect."
+    },
+    {
+      "id": "R2-005",
+      "severity": "info",
+      "title": "Test counts hardcoded as magic numbers in prose (54/54, 103 matches)",
+      "location": "e2e/results.md (54/54, 103-match) + run-lifecycle.md §7",
+      "description": "The '54/54 pass' and '103 matches' figures are repeated as literal numbers across both files (54/54 appears ~4 times, 103 several times). These are run-snapshot facts, so hardcoding is defensible, but they will silently rot if a test is added or the competition reseeded, and they are spread out rather than stated once. Minor — does not block reproducibility since the runbook tells the reader to run `sui move test` themselves.",
+      "evidence": "`sui move test` → **Total tests: 54; passed: 54; failed: 0.**",
+      "recommendation": "Acceptable as-is for a recorded run. If desired, cite '54/54' once in the Test cross-reference section and have other mentions say 'the full suite (see cross-ref)' rather than re-quoting the count, so a future suite-size change is a one-line edit."
+    }
+  ],
+  "summary": "The C9 deliverable is clear and reproducible with no critical simplicity problems. The C001 fix (key={pool.currentRound}) is the lightest correct idiom — it reuses an existing field, adds zero state, and is preferable to any manual-reset alternative. The main simplicity smell is redundancy in the markdown: deployment IDs are triple-sourced against the authoritative deployment.json, and the CONFIGURING-blocker / honest-fallback rationale is restated 4-6 times across both files. Scenario reporting also lacks a single uniform template, so PASS and PARTIAL sections each carry their own ad-hoc structure. All findings are low/info — DRY-ing the duplicated context and standardizing the per-scenario layout would tighten the docs but nothing here is load-bearing or blocking.",
+  "verdict": "pass"
+}

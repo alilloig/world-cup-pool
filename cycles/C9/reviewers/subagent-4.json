@@ -1,0 +1,36 @@
+{
+  "reviewer": "sdk2-dappkit-idioms",
+  "model": "opus",
+  "cycle": "C9",
+  "findings": [
+    {
+      "id": "R4-001",
+      "severity": "medium",
+      "title": "decodeName returns gRPC base64 string verbatim — names render as base64",
+      "location": "frontend/src/lib/competition.ts:63-78 (decodeName, string branch line 64)",
+      "description": "The SDK 2.0 gRPC `core.getObject({ include: { json: true } })` projection encodes a Move `vector<u8>` field (round/team `name`) as a base64-encoded string, not a UTF-8 string. `decodeName` short-circuits on `typeof v === 'string'` and returns the value verbatim, so a name arriving as e.g. `\"R3JvdXA=\"` is rendered as-is instead of decoded to `\"Group\"`. The function's own doc comment (line 60) anticipates a \"base64-ish wrapper\" but the string branch never base64-decodes. The e2e run (results.md, E-001 / E-003) observed exactly this: round and team labels render as base64 (`R3JvdXA=`, `VDAw`, `UjMy`, `RmluYWw=`). This is the idiomatic SDK-2.0 gap — the gRPC JSON projection of byte-vectors must be base64-decoded, which the code does for the array/byte-list shape but not for the (actually-returned) string shape.",
+      "evidence": "function decodeName(v: unknown): string {\n  if (typeof v === 'string') return v;  // <- returns base64 verbatim\n  if (Array.isArray(v)) { ... new TextDecoder().decode(bytes) ... }",
+      "recommendation": "In the string branch, attempt a base64 decode before falling back to the raw string: decode with `fromBase64` (@mysten/sui/utils) / `atob`, run the bytes through `new TextDecoder('utf-8', { fatal: false })`, and return the decoded text only if it round-trips to valid UTF-8 (re-encode and compare, or check for replacement chars); otherwise return the original string. This keeps the already-UTF-8 path working while fixing the base64 gRPC projection. The recorded run scopes this out of C9 (cosmetic, display-only), so file as a tracked follow-up rather than a C9 blocker."
+    },
+    {
+      "id": "R4-002",
+      "severity": "info",
+      "title": "key={pool.currentRound} is the idiomatic React state-reset for the C001 fix",
+      "location": "frontend/src/components/AdminPanel.tsx:145",
+      "description": "Confirmation, not a defect. ResultsForm holds per-round `useState` for `winners`/`seeding` whose initializers (`matches.map(() => null)`, `Array.from({length: nextRoundMatchCount*2})`) only run on mount; without a changing key the stale picks carry over after `onSubmitted() -> onChanged()` refreshes the pool to a new `currentRound`. Setting `key={pool.currentRound}` forces a full remount and re-runs the state initializers — this is the React-recommended 'reset all state when identity changes' pattern and is preferable to a state-resetting `useEffect` (which the React docs flag as an anti-pattern: extra render, easy to desync). `currentRound` is monotonic per pool, so it is a stable, collision-free reset key. The fix is idiomatic and correct; nothing dapp-kit-specific is required.",
+      "evidence": "<ResultsForm key={pool.currentRound} pool={pool} competition={competition} onSubmitted={onChanged} />",
+      "recommendation": "No change. (Optional, defensive: if a single Admin session could ever mount two ResultsForms for different pools, key could be `${poolId}:${currentRound}` — not applicable here since one shared pool is rendered.)"
+    },
+    {
+      "id": "R4-003",
+      "severity": "info",
+      "title": "Runbook + exercised components use SDK-2.0-correct dapp-kit flows (no stale 1.x idioms)",
+      "location": "e2e/run-lifecycle.md; frontend/src/lib/{tx.ts,dapp-kit.ts}; AdminPanel/ResultsForm/ClaimButton",
+      "description": "Confirmation, not a defect. The exercised code is on the new @mysten/dapp-kit-react + @mysten/dapp-kit-core + SuiGrpcClient stack, not the deprecated JSON-RPC @mysten/dapp-kit. signAndExecuteTransaction is invoked via `useDAppKit().signAndExecuteTransaction({ transaction })` (the canonical 2.0 action — there is no `useSignAndExecuteTransaction` hook in the new package), and the result is handled through the documented `{ FailedTransaction } | { Transaction: { digest } }` discriminated union — matching the bundled action doc verbatim. Tx builders correctly omit `tx.setSender` for wallet-executed PTBs (the action sets the sender) while the read-only `fetchViewerScore`/`fetchClaimInfo`/`fetchExistingBets` correctly DO `tx.setSender` for `client.core.simulateTransaction({ checksEnabled: false })` devInspect-style reads of non-entry public funs. The runbook's described flows (Lit shadow-DOM ConnectButton, gRPC chain reads, gated controls mirroring on-chain aborts) are consistent with how the code actually works. No stale 1.x SDK idiom or dapp-kit anti-pattern found in the runbook or exercised components.",
+      "evidence": "const result = await dAppKit.signAndExecuteTransaction({ transaction: tx });\nif (result.FailedTransaction) { ... } setSubmit({ status: 'success', digest: result.Transaction.digest });",
+      "recommendation": "No change."
+    }
+  ],
+  "summary": "C9 through the SDK-2.0 / dapp-kit-idioms lens: the C001 fix (key={pool.currentRound}) is the idiomatic React remount/state-reset pattern and is preferable to a reset-via-effect; the exercised components and runbook use SDK-2.0-correct dapp-kit-react flows (useDAppKit().signAndExecuteTransaction action, FailedTransaction/Transaction union, gRPC SuiGrpcClient, setSender only on simulate reads) with no stale 1.x idioms or anti-patterns. One real defect: decodeName returns the gRPC base64-projected vector<u8> name verbatim instead of base64-decoding it, so round/team labels render as base64 — a genuine SDK-2.0 gRPC-JSON decoding gap, but cosmetic/display-only and explicitly scoped out of C9, hence medium.",
+  "verdict": "pass"
+}

@@ -1,0 +1,54 @@
+{
+  "reviewer": "security",
+  "model": "opus",
+  "cycle": "C9",
+  "findings": [
+    {
+      "id": "R3-001",
+      "severity": "low",
+      "title": "results.md says E-004 admin gate verified 'live', but the live on-chain EWrongCap path was never exercised",
+      "location": "e2e/results.md (E-004 section, lines ~129-145)",
+      "description": "E-004 is marked PASS / 'Live on-chain? Yes'. What was actually observed live is the UI hiding the admin section for a non-PoolCap wallet (adminSectionRendered/concludeButtonPresent/anySubmitControl all false). The on-chain capability assert (submit_*/conclude: assert!(cap.pool_id == object::id(pool), EWrongCap)) was NOT exercised against the live chain — no wrong-cap tx was submitted and rejected on testnet. The deliverable correctly states the on-chain assert is 'the real backstop' and that hiding is 'not merely disabled', so the security characterization is honest and not inverted, but the PASS/'Live: Yes' label slightly overstates what was driven: the wrong-cap REJECTION itself is evidence-by-unit-test (submit_results_wrong_cap_rejected), not a live observation.",
+      "evidence": "| E-004 | Unauthorized admin rejected | AC-007 | **PASS** | Yes — non-admin wallet, Admin section hidden live |",
+      "recommendation": "Either re-label E-004's on-chain column to reflect that only the UI gate was driven live and the EWrongCap rejection is test-backed, or actually submit a wrong-cap submit_results tx from the non-admin wallet and record the on-chain abort. Not blocking: the on-chain enforcement genuinely exists and is correctly identified as the real control."
+    },
+    {
+      "id": "R3-002",
+      "severity": "low",
+      "title": "AdminPanel renders full admin controls on PoolCap-owner-read failure (isOwner === null fail-open UI)",
+      "location": "frontend/src/components/AdminPanel.tsx:92, 32-49, 133-159",
+      "description": "The ownership gate hides admin controls ONLY on a definitive isOwner === false. On a read failure (catch -> setIsOwner(null)) or a non-AddressOwner cap (setIsOwner(null)), the panel renders the ResultsForm + Conclude button to ANY connected wallet with only a caveat string. This is a deliberate fail-open UI choice and is acceptable ONLY because the on-chain EWrongCap assert is the true authorization boundary (a non-holder's submit/conclude tx aborts). It is not exploitable for unauthorized state change. It is a low-severity defense-in-depth gap: a transient gRPC failure exposes admin UI to non-admins, who could waste gas on a guaranteed-abort tx, and it widens the UI attack surface for any future admin path that might forget its own on-chain guard. The e2e (E-004) tested the happy gate (definitive false), not this null fallback.",
+      "evidence": ".catch(() => { if (!cancelled) setIsOwner(null); });  // and:  if (!account || isOwner === false) return null;",
+      "recommendation": "Consider failing closed on the null/unknown branch (hide or disable the submit/conclude controls, show 'could not verify ownership — refresh') so the UI never presents admin actions to an unverified wallet. The on-chain guard makes this non-critical, but fail-closed is the safer default for an admin surface."
+    },
+    {
+      "id": "R3-003",
+      "severity": "info",
+      "title": "On-chain enforcement for all security-relevant E2E scenarios confirmed present (no UI-only gate sold as on-chain)",
+      "location": "sources/pool.move (claim 582-599, conclude 502-579, submit_group_results 400-452, submit_knockout_results 455-484)",
+      "description": "Cross-check of every security property the e2e claims confirms the real enforcement is on-chain, not UI-only: (1) admin gating — submit_group_results/submit_knockout_results/conclude each assert cap.pool_id == object::id(pool) (EWrongCap), so the UI hiding in E-004 is correctly a convenience layer over a real on-chain cap-by-ID check; (2) claim-before-conclude (E-006) — claim asserts pool.state == STATE_CONCLUDED (ENotConcluded); (3) double-claim (E-007) — claim asserts !record.claimed then sets record.claimed = true before splitting the coin (EAlreadyClaimed); (4) non-winner/unregistered claim — claim asserts payouts.contains(who) (ENothingToClaim) then record.claimable > 0 (ENothingToClaim); (5) dust retention — claim splits only `amount` from the pot, leftovers stay in Balance<T>. No escrow-drain, double-spend, or unauthorized-config path was found; the e2e's behaviour-by-test fallbacks for the PARTIAL scenarios map to genuine on-chain asserts. The deliverable does NOT pass off any UI-only hiding as on-chain enforcement.",
+      "evidence": "assert!(pool.state == STATE_CONCLUDED, ENotConcluded); ... assert!(!record.claimed, EAlreadyClaimed); ... record.claimed = true; coin::from_balance(pool.pot.split(amount), ctx)",
+      "recommendation": "No action — recorded as positive confirmation that the security claims are materially true and on-chain-backed."
+    },
+    {
+      "id": "R3-004",
+      "severity": "info",
+      "title": "No secrets, mnemonics, or private keys leaked in the e2e deliverables",
+      "location": "e2e/results.md, e2e/run-lifecycle.md",
+      "description": "Scanned both e2e markdown files for mnemonics, seed phrases, suiprivkey/private keys, passwords, and recovery material. None present. The only 0x...-style strings are PUBLIC on-chain identifiers: package ID, shared Pool/Competition IDs, PoolCap/BookieCap object IDs, the deployer/admin account address, the connected test wallet address, and tx digests — all of which are publicly readable on testnet and are not secrets. 'wallet unlocked (hasPasswordField:false)' records UI state, not a credential. The funding tx digest is public.",
+      "evidence": "**Connected wallet (Slush, label \"claude\"):** `0x398b3a2d...581f5`  (public address, not a key)",
+      "recommendation": "No action. The run did not leak credentials; the documented Slush popup inspection captured no key material."
+    },
+    {
+      "id": "R3-005",
+      "severity": "info",
+      "title": "C001 AdminPanel fix (key={pool.currentRound}) has no negative security implication",
+      "location": "frontend/src/components/AdminPanel.tsx:145",
+      "description": "The one-line C001 change adds a React key to ResultsForm so winners/seeding inputs remount and reset on round advance. This is a UI state-isolation fix; it carries no authorization, escrow, or on-chain implication. If anything it is mildly security-positive: it prevents stale winners/seeding values from a prior round persisting into the next submit form, which reduces the chance of an admin accidentally submitting carried-over (wrong-round) results — though the on-chain submit asserts round-kind, match count, and winner validity regardless, so the chain is the real guard against a malformed submission.",
+      "evidence": "<ResultsForm key={pool.currentRound} pool={pool} competition={competition} onSubmitted={onChanged} />",
+      "recommendation": "No action."
+    }
+  ],
+  "summary": "Through the security lens, the C9 e2e deliverables are sound and honest. The PASS scenarios (E-001/E-004/E-006) and the PARTIAL scenarios' behaviour-by-test fallbacks (E-002/E-003/E-005/E-007) all map to real on-chain enforcement: cap-by-ID asserts (EWrongCap) gate every admin path, claim is state-gated (ENotConcluded), double-claim is blocked via a claimed flag set before the coin split (EAlreadyClaimed), non-winner/unregistered claims abort (ENothingToClaim), and integer-division dust stays in the Balance<T> pot. Critically, the deliverable does NOT pass UI-only hiding off as on-chain enforcement — it repeatedly and correctly names the on-chain assert as the real backstop. No exploitable vulnerability (escrow drain, double-claim, unauthorized config change, wrong-cap acceptance) was found or introduced. No secrets/mnemonics/private keys are leaked; all 0x strings are public IDs/addresses/digests. Two low/minor items: (R3-001) E-004's 'Live: Yes' label slightly overstates that the on-chain wrong-cap REJECTION was driven live when only the UI gate was, and (R3-002) AdminPanel fails OPEN in its UI gate on a PoolCap-owner-read failure (isOwner===null), exposing admin controls to any connected wallet — non-exploitable because the on-chain EWrongCap is the true boundary, but fail-closed would be safer. The C001 fix is neutral-to-positive for security.",
+  "verdict": "pass"
+}
