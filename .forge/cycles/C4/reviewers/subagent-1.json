@@ -1,0 +1,34 @@
+{
+  "reviewer": "correctness",
+  "cycle": "C4",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "C4-CORR-01",
+      "severity": "medium",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 96,
+      "title": "Negative-path assertions verify only 'tx did not succeed', never the abort code/function — a build error or malformed arg would pass as a 'rejection'",
+      "detail": "ptb_aborts() (lines 94-105) returns success whenever '.effects.status.status == \"success\"' is NOT present. I empirically confirmed on localnet that a genuine Move abort writes non-JSON text to the output file ('... aborted within function ... with code N'), so the jq check fails and ptb_aborts returns 0 — but ALSO confirmed that a malformed PTB (wrong arg count, typo'd function, missing object) produces NO valid JSON at all (a build error to stdout), and ptb_aborts ALSO returns 0 for that. So all three negative tests — T-C4-06 late_bet_rejected (line 444), T-C4-03 set_entry_fee_after_activate_rejected (line 453), T-C4-10 double_claim_rejected (line 557) — would PASS even if the tx failed for a completely unrelated reason. I separately re-derived each call's arguments against the Move signatures and ran them on localnet: they DO currently abort for the intended reason (set_entry_fee-after-activate -> code 2 ENotConfiguring in pool::assert_configuring; late bet -> code 104 EWindowClosed in betting::place_bet; double claim -> code 14 EAlreadyClaimed in pool::claim). So the run is currently VALID. But the harness does not prove it: the abort output literally contains 'with code N' and the function name, yet the script discards it. A future signature/arg change, a renamed function, or a wrong object id would silently convert a real negative test into a vacuous pass.",
+      "suggested_fix": "Have ptb_aborts capture the output and require (a) the output is recognizably an execution abort (e.g. grep -q \"aborted within function\") AND optionally (b) the expected 'with code <N>' and/or '<module>::<fn>'. Pass an expected abort code into each negative assertion: T-C4-06 -> code 104 (betting::place_bet), T-C4-03 -> code 2 (pool::assert_configuring), T-C4-10 -> code 14 (pool::claim). Fail (not pass) if the failure is a PTB build error rather than a Move abort."
+    },
+    {
+      "id": "C4-CORR-02",
+      "severity": "medium",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 257,
+      "title": "AC-007 bracket auto-population (auto_populate_from_bracket) is never exercised — only the group-seeding slot write is tested",
+      "detail": "Both competitions the runner builds pass an EMPTY bracket vector ('--make-move-vec \"<...BracketRef>\" \"[]\"' at lines 257 and 417). In pool.move, slot population happens via two distinct code paths: (1) submit_group_results writes next-round slots directly from the admin-supplied 'seeding' vector (lines 442-448), and (2) submit_knockout_results calls auto_populate_from_bracket (line 480), which walks competition.bracket_count() bracket refs and advances each match winner into the next slot (lines 367-395). With bracket=[], bracket_count()==0, so auto_populate_from_bracket's while-loop body never runs. T-C4-07's slot assertions (final_home_slot=0, final_away_slot=1, lines 472-473) therefore validate ONLY the seeding path — I confirmed on localnet that submit_group_results with seeding=[0,1] writes slots[1]=[\"0\",\"1\"], and the slot_team reader genuinely matches the u64 table key \"1\" (name renders as \"1\", not vacuous). The assertion is real, but the bracket-reference winner-advancement that AC-007 describes ('winner of match N feeds slot S of match M') is not covered by the integration run at all. This faithfully mirrors payout_tests::T-039 (which also uses bracket=vector[]), so it is an inherited coverage limitation rather than a runner-introduced bug — but the integration suite cannot claim to verify bracket auto-population.",
+      "suggested_fix": "Add a competition variant with a non-empty bracket (e.g. new_bracket_ref(from_match, to_match, to_slot)) and assert that after submit_knockout_results the downstream match slot is populated with the actual winning team index via auto_populate_from_bracket — or explicitly document in integration_notes.md and tests.json (T-C4-07) that only the group-seeding slot path is exercised on localnet and that bracket-ref advancement is covered only by Move unit tests."
+    },
+    {
+      "id": "C4-CORR-03",
+      "severity": "low",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 549,
+      "title": "Dead CLAIM_COIN_VAL variable extracts an objectId (not a value) and is never asserted; the comment overstates that the coin value is cross-checked",
+      "detail": "Lines 547-550 compute CLAIM_COIN_VAL with a comment 'Cross-check the actual Coin object value created/transferred by the claim tx', but the jq expression selects '... | .objectId' — it yields the created Coin's OBJECT ID, not its balance/value. CLAIM_COIN_VAL is then never referenced by any assertion. The actual T-C4-10 'claimed_amount_eq_share' assertion (line 551) compares ALICE_SHARE against CLAIMED_AMT = POT_BEFORE - POT_AFTER (the pot delta). That pot-delta assertion is itself sound (I confirmed claim() does pot.split(amount) so the pot drops by exactly the claimable share, and verified pot_before-pot_after == share on localnet), so the test is not wrong — but the dead variable plus the misleading comment imply a coin-value cross-check that does not exist. The claimed Coin's own value is never directly read or asserted; correctness rests entirely on the pot delta.",
+      "suggested_fix": "Either (a) read the created Coin's balance via 'sui client object <id> --json | jq -r .content.balance' and assert it equals ALICE_SHARE (a genuine cross-check, since the Coin balance and pot delta are independent observations), or (b) delete the dead CLAIM_COIN_VAL lines and reword the comment to state that only the pot delta is asserted."
+    }
+  ]
+}

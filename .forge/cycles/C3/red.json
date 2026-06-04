@@ -1,0 +1,8 @@
+{
+  "phase": "red",
+  "exit_code": 1,
+  "phase_pass": true,
+  "started_at": "2026-06-04T09:03:03Z",
+  "ended_at": "2026-06-04T09:03:03Z",
+  "command": "sui move test"
+}

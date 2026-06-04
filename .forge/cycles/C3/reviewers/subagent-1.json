@@ -1,0 +1,54 @@
+{
+  "reviewer": "correctness",
+  "cycle": "C3",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "correctness-1",
+      "severity": "medium",
+      "file": "sources/pool.move",
+      "line": 442,
+      "title": "Knockout submission accepts DRAW (1) as a winner and silently advances the AWAY team",
+      "detail": "submit_knockout_results validates winners via assert_valid_winners (line 442), which only checks winners[i] <= SELECTION_AWAY (2). It therefore accepts SELECTION_DRAW (1) for a knockout match, which is nonsensical (knockout matches have no draw, as the betting module enforces via EDrawOnKnockout). The downstream auto_populate_from_bracket (line 365) does `winner_team = if (winner_sel == SELECTION_HOME) { home_team } else { away_team }`, so a DRAW(1) is treated as an AWAY win and the away team is silently advanced into the next round's slot. Scoring also treats a DRAW outcome as the realised outcome, awarding nobody (no DRAW bets exist on knockout). Net effect: a malformed admin submission that should be rejected instead produces a wrong, write-once bracket population with no abort. AC-007 calls out 'invalid winner' as a malformed-result rejection case; for knockout rounds a DRAW value is invalid. The tests do not exercise this (they only submit HOME), so it passes green while being logically wrong.",
+      "suggested_fix": "In submit_knockout_results, validate winners against {HOME, AWAY} only (e.g. assert winners[i] == SELECTION_HOME || winners[i] == SELECTION_AWAY, EBadResults), or pass a knockout flag into a shared validator. Keep the group-round validator permitting DRAW."
+    },
+    {
+      "id": "correctness-2",
+      "severity": "low",
+      "file": "sources/pool.move",
+      "line": 555,
+      "title": "claim by an address that never registered aborts with a table error, not ENothingToClaim",
+      "detail": "claim does `let record = pool.payouts.borrow_mut(who)` (line 555) before any membership check. payouts is populated only for registered participants at conclude. A caller who never registered (no payouts entry) hits Table::borrow_mut on a missing key, aborting with a sui::dynamic_field abort code rather than the intended ENothingToClaim. AC-010 frames the non-winner/illegitimate claim as a clean rejection; T-041 only covers a *registered* non-winner (BOB), so this edge is untested. Funds are not at risk (the call aborts either way), but the abort code is unexpected/undocumented for an unregistered caller.",
+      "suggested_fix": "Guard up front: `assert!(pool.payouts.contains(who), ENothingToClaim);` before borrow_mut, so every illegitimate claimer gets a uniform, documented abort code."
+    },
+    {
+      "id": "correctness-3",
+      "severity": "low",
+      "file": "sources/pool.move",
+      "line": 409,
+      "title": "Group seeding silently truncates/ignores excess and is not validated against next-round slot count",
+      "detail": "submit_group_results populates the first knockout round by walking next_matches and consuming `seeding` two-at-a-time (lines 409-420), each consume guarded by `if (si < seeding.length())`. If `seeding` is shorter than 2*next_matches.length(), some slots are left as no_team() with NO error; if it is longer, the surplus entries are silently ignored. There is also no validation that seeding values are valid team indices (< team_count). Per AC-007 a malformed seeding is a malformed result set that should be rejected, but here a wrong-length seeding produces a partially/incorrectly populated bracket that only surfaces later (a populated_slot abort, or a wrong team in a downstream match). Tests always pass an exactly-sized, valid seeding, so this is green but under-validated.",
+      "suggested_fix": "Assert seeding.length() == 2 * next_matches.length() (the exact slot count to fill) with EBadResults, and optionally assert each seeding[i] < competition.team_count(). For a pure-knockout next round with bracket-fed away slots this schema may differ; if so, document the expected seeding shape and validate against it."
+    },
+    {
+      "id": "correctness-4",
+      "severity": "info",
+      "file": "sources/scoring.move",
+      "line": 100,
+      "title": "Unfunded rank-slots beyond the participant count leave bps unallocated (retained in pot) — intended but worth confirming",
+      "detail": "allocate funds rank-slots strictly in declaration order against the sorted participants. If distribution has more tiers than there are participants (or more than the number of distinct funded positions reached before sorted_pos exhausts n), the bps of the unreached tiers are never allocated and that portion of the pot stays in the Balance<T> (claimable/retained, never burned). Example: dist=[5000,3000,2000] with a single participant funds only tier 0 (50%); 50% of the pot is retained indefinitely. This is consistent with AC-009's 'allocation never exceeds the pot' and 'leftovers stay claimable', and with the dust-retention model, but it is a design point (no redistribution of empty-rank bps) that the spec does not explicitly address. Flagging so the consolidator/owner can confirm it is the intended payout semantics.",
+      "suggested_fix": "No code change required if retain-don't-redistribute is intended. If empty upper/over-provisioned tiers should reflow to funded ranks, that requires an explicit renormalisation step; recommend documenting the chosen semantics either way."
+    },
+    {
+      "id": "correctness-5",
+      "severity": "info",
+      "file": "sources/pool.move",
+      "line": 347,
+      "title": "auto_populate_from_bracket only fills slots named by bracket refs; away slots of chained knockout matches stay no_team()",
+      "detail": "For pure-knockout chains, a match's slot is populated only if some BracketRef targets it. In the full-schedule fixture each match i+1 gets only its home slot fed (winner of match i); the away slot is never populated and populated_slot(match, 1) would abort. This is correct given the bracket data (the schema only encodes home feeds there), and scoring/advancement depend on the submitted winner *selection* not the resolved team, so totals are correct. No fund or scoring impact. Noting only that team-resolution for under-specified brackets is partial by design; resolve_team's competition fallback (lines 336-344) correctly returns the original NO_TEAM for such slots rather than a wrong team.",
+      "suggested_fix": "None required for v1. If the frontend needs fully-resolved matchups it must provide complete bracket refs (both home and away feeds) per knockout match in the Competition template."
+    }
+  ],
+  "summary": "All 46 tests pass; the 21 C3 behaviors (T-023..T-043) are satisfied and the core math is correct. Solvency holds: conclude captures pot once and scoring::allocate guarantees sum(shares) <= pot, claim splits exactly each recorded share, so the pot can never underflow and dust/unclaimed shares remain retained (T-038/T-043 verified). Ranking (dense-rank) and tie-split allocation are internally consistent, including ties spanning a tier boundary (combined-bps then equal split) and ties beyond the funded range. award() and the weighted-scoring accumulation are correct (1+2+3+5+8+13 schedule, wrong/absent => 0). Write-once/out-of-order/wrong-cap/wrong-count guards are all logically sound (round_status derivation + status checks). No critical/high correctness defects found. The remaining issues are validation gaps that pass the green tests but are logically wrong on inputs the tests don't exercise: (medium) knockout submission accepts a DRAW winner and silently advances the AWAY team instead of rejecting; (low) claim by an unregistered address aborts with a raw table error instead of ENothingToClaim; (low) group seeding length is not validated against the next round's slot count (silent truncate/ignore + no team-index bounds check). Two info notes on intended-but-undocumented retain-don't-redistribute and partial bracket population semantics.",
+  "verdict": "concerns"
+}

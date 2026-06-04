@@ -1,0 +1,6 @@
+{
+  "worker": 2,
+  "target_files": ["sources/scoring.move", "sources/pool.move"],
+  "lines_changed": 711,
+  "blocked": false
+}

@@ -1,0 +1,63 @@
+{
+  "reviewer": "security",
+  "cycle": "C3",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "security-1",
+      "severity": "critical",
+      "file": "sources/pool.move",
+      "line": 220,
+      "title": "Pot becomes permanently unclaimable if activate() runs without a distribution set",
+      "detail": "activate() only asserts version + Configuring; it does NOT require set_distribution() to have been called. distribution defaults to vector[] (create_pool line 125). If the admin activates round 1 without configuring tiers, the empty distribution is locked in (set_distribution is rejected after STATE leaves Configuring). At conclude(), scoring::allocate(pot, [], points) hits the `distribution.length() == 0` guard (scoring.move line 40) and returns all-zero shares, so every ParticipantRecord.claimable is 0. claim() then aborts ENothingToClaim for everyone. The spec has no refund or sweep path (Out of Scope: 'Refunds / pool cancellation flows'), so the entire entry-fee escrow is stuck forever. This is an operator foot-gun that loses all participant funds.",
+      "suggested_fix": "In activate(), assert the pool has a non-empty distribution that sums to TOTAL_BPS before transitioning out of Configuring: assert!(pool.distribution.length() >= 1, EBadDistribution). Optionally also require entry_fee to have been set if a non-zero fee is intended."
+    },
+    {
+      "id": "security-2",
+      "severity": "high",
+      "file": "sources/pool.move",
+      "line": 411,
+      "title": "submit_group_results writes unvalidated seeding values directly into knockout slots",
+      "detail": "The seeding loop (lines 409-420) calls set_slot with seeding[si] as the team index without ANY validation: no check that seeding values are < competition.team_count(), no check that they are != no_team() (0xFFFF...FFFF), and no check that seeding.length() matches the number of slots to fill (2 * next_matches.length()). A wrong-length or out-of-bounds seeding silently corrupts the bracket: too-short seeding leaves later slots unpopulated (populated_slot later aborts), and a seed equal to no_team() makes a populated slot read back as 'absent', desynchronising auto_populate_from_bracket and the frontend. Because results are write-once (ERoundResolved), this corruption is unrecoverable — there is no amendment path in v1. Admin-gated, but a single fat-finger bricks the bracket and downstream payouts.",
+      "suggested_fix": "Validate seeding before writing: assert seeding.length() == 2 * next_matches.length() (or the exact slot count expected), and for each seed assert seed < competition.team_count() (which excludes no_team()). Add a dedicated ESeeding error code so the malformed input is rejected rather than silently corrupting state."
+    },
+    {
+      "id": "security-3",
+      "severity": "medium",
+      "file": "sources/pool.move",
+      "line": 380,
+      "title": "No round-kind check: submit_group_results / submit_knockout_results can be applied to the wrong round type",
+      "detail": "submit_group_results never asserts competition.round_is_knockout(round_idx) == false, and submit_knockout_results never asserts it is true. If the currently-open round is a knockout round and the admin calls submit_group_results, the function skips bracket auto-population and instead tries to seed the next round from the seeding vector (which for a pure knockout round should be empty / bracket-driven), leaving the next round's slots unpopulated. Conversely calling submit_knockout_results on the group round skips the admin seeding step that R32 depends on, so R32 slots never get populated and populated_slot aborts thereafter. Round results are write-once, so the mistake is permanent. This is a state-corruption class bug; admin-gated but with no recovery.",
+      "suggested_fix": "Add a round-kind guard at the top of each submitter: submit_group_results -> assert!(!competition.round_is_knockout(round_idx), EBadResults); submit_knockout_results -> assert!(competition.round_is_knockout(round_idx), EBadResults)."
+    },
+    {
+      "id": "security-4",
+      "severity": "low",
+      "file": "sources/pool.move",
+      "line": 550,
+      "title": "claim() by an unregistered / never-recorded address aborts on borrow_mut rather than a typed reject",
+      "detail": "claim() calls pool.payouts.borrow_mut(who) (line 555) before checking membership. For a sender with no ParticipantRecord (an address that never registered), Table::borrow_mut aborts with the table's internal abort code, not ENothingToClaim. The funds are correctly protected (the call still fails), so this is not a fund-safety bug, but the un-typed abort is harder to surface in the UI and diverges from the intended ENothingToClaim contract for non-eligible claimers. Low severity because the security outcome (no payout) is correct.",
+      "suggested_fix": "Guard first: assert!(pool.payouts.contains(who), ENothingToClaim); then borrow_mut. This makes every ineligible-claim path return the documented ENothingToClaim."
+    },
+    {
+      "id": "security-5",
+      "severity": "info",
+      "file": "sources/pool.move",
+      "line": 559,
+      "title": "Claim ordering is reentrancy-safe: state mutated before coin extraction",
+      "detail": "claim() sets record.claimed = true (line 560) BEFORE splitting the coin out of the pot (line 562), and Move has no callback/reentrancy surface, so double-spend via reentrancy is not possible. allocate() guarantees sum(shares) <= pot (u128 intermediate math at scoring.move line 100 prevents overflow), so the cumulative pot.split across all claimers cannot underflow the balance. Recorded as a positive confirmation, not an action item.",
+      "suggested_fix": "No change needed. Keep the checks-effects-interactions ordering as written."
+    },
+    {
+      "id": "security-6",
+      "severity": "info",
+      "file": "sources/pool.move",
+      "line": 389,
+      "title": "Version guard and PoolCap-by-ID checks are present on all new C3 entry points",
+      "detail": "submit_group_results, submit_knockout_results, conclude, and claim all call assert_version() (EWrongVersion), and the three admin functions assert cap.pool_id == object::id(pool) (EWrongCap) before mutating. This matches the C1/C2 capability-by-stored-ID pattern and the spec's authorization design. claim() is intentionally permissionless (any registered winner) and correctly relies on ctx.sender() + the payouts table rather than a cap. No auth-bypass found on the C3 surface.",
+      "suggested_fix": "No change needed."
+    }
+  ],
+  "summary": "6 findings: 1 critical, 1 high, 1 medium, 1 low, 2 info. CRITICAL security-1: activate() does not require a distribution to be configured, so an admin who activates without set_distribution permanently strands the entire entry-fee escrow (allocate returns all-zero shares, no refund/sweep path exists). HIGH security-2: submit_group_results writes admin seeding into knockout slots with zero validation (length/bounds/no_team), permanently corruptible given write-once results. MEDIUM security-3: no round-kind guard lets group/knockout submitters be applied to the wrong round type, bricking bracket population. Auth (PoolCap-by-ID) and version guards are correctly present on every new entry point, and the claim path is reentrancy-safe with allocate-bounded payouts.",
+  "verdict": "concerns"
+}

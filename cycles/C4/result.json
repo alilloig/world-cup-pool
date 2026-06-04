@@ -1,0 +1,42 @@
+{
+  "cycle": "C4",
+  "status": "pass",
+  "kind": "integration",
+  "goal_condition": "cycles/C4/result.json exists with status: pass AND cycles/C4/review.md has 0 critical clusters, or stop after 30 turns",
+  "goal_condition_met": true,
+  "completed_at": "2026-06-04T10:09:24Z",
+  "summary": "Localnet end-to-end lifecycle run (publish -> configure -> register -> bet -> submit results -> conclude -> claim) re-verifies AC-001..AC-010 at integration level. The runner asserts exact Move abort codes on every negative path (EWindowClosed=104, ENotConfiguring=2, EAlreadyClaimed=14) and adds an unauthorized-cap reject (T-C4-11, EWrongCap=1). 33/33 assertions pass, exit 0.",
+  "winner_worker": "worker-1 (single-implementer, real localnet execution)",
+  "verification_cmd": "bash scripts/localnet-lifecycle.sh",
+  "assertions": "33/33",
+  "acceptance": ["AC-001", "AC-002", "AC-003", "AC-004", "AC-005", "AC-006", "AC-007", "AC-008", "AC-009", "AC-010"],
+  "acceptance_covered": ["AC-001", "AC-002", "AC-003", "AC-004", "AC-005", "AC-006", "AC-007", "AC-008", "AC-009", "AC-010"],
+  "tests": { "total": 33, "passed": 33, "failed": 0, "command": "bash scripts/localnet-lifecycle.sh" },
+  "green": { "selected_candidate": "worker-1", "strategy": "single-implementer-real-execution" },
+  "review": {
+    "review_md": "cycles/C4/review.md",
+    "critical_clusters": 0,
+    "high_clusters": 0,
+    "medium_clusters": 0,
+    "low_clusters": 2,
+    "verdict": "pass",
+    "reviewers": ["correctness", "security", "simplicity", "sui-move-idioms"],
+    "reviewer_model": "opus"
+  },
+  "review_clusters": { "critical": 0, "high": 0, "medium": 0, "low": 2 },
+  "remediation": {
+    "critical_fixed": 0,
+    "high_fixed": 0,
+    "medium_fixed": 4,
+    "medium_deferred": 1,
+    "low_fixed": 8,
+    "regression_tests_added": 1,
+    "new_tests": ["T-C4-11"]
+  },
+  "deferred": ["C4-CORR-02: bracket auto-population coverage (empty-bracket T-039 fixture)"],
+  "files_affected": [
+    "scripts/localnet-lifecycle.sh",
+    "scripts/ptb/README.md",
+    "tests/integration_notes.md"
+  ]
+}

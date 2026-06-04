@@ -1,0 +1,8 @@
+{
+  "cycle": "C4",
+  "phase": "red",
+  "kind": "integration",
+  "verification_cmd": "bash scripts/localnet-lifecycle.sh",
+  "assertions": 10,
+  "note": "Integration cycle: assertions live in the shell runner, not Move unit tests. RED state = runner does not yet exist / fails."
+}

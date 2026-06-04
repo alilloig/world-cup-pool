@@ -1,0 +1,9 @@
+{
+  "worker": 1,
+  "cmd": "sui move test",
+  "result": "22 passed / 0 failed",
+  "warnings": 0,
+  "notes": "pool.move: state stored as Balance<T> pot + three sui::table::Table collections (registered set: Table<address,bool>; round_status: Table<u64,u8> populated lazily on activate(); bets: Table<BetKey,u8> where BetKey{who,match_idx} is a copy+drop+store struct key). entry_fee + distribution stored as plain fields. round_status() returns ROUND_LOCKED for any round with no recorded status, so only round 0 opens on activate(). record_bet is public(package) (betting is same package). set_distribution validates 1<=N<=MAX_TIERS (ETierCount) before sum==10_000 (EBadDistribution) using vector::fold! macro. assert_configuring helper checks cap.pool_id==object::id(pool) (EWrongCap) then state==Configuring (ENotConfiguring). betting.move place_bet validation order forced by tests: registered -> selection-legal(incl draw-on-knockout) -> round Open(ERoundLocked) -> not-already-bet -> window(EWindowClosed, strict '<' against earliest_kickoff_in_round - 60_000). draw_on_knockout test bets a Locked round and expects EDrawOnKnockout, so selection check precedes the Locked check. Window uses min kickoff over all matches in the round. No deviations from the stubbed API.",
+  "collection_choice": "sui::table::Table for registered/round_status/bets (unbounded per-address/per-round/per-bet growth); Balance<T> for the pot (no drain path in C2).",
+  "reviewer_flags": "record_bet is public(package) but has_bet/bet_selection are duplicated across pool and betting (betting wrappers just delegate) - the test contract requires both surfaces. earliest_kickoff_in_round is O(match_count) per bet; fine for v1 sizes. No EWrongCap test exists in C2 so that path is unexercised here (covered conceptually by AC-002/C1)."
+}

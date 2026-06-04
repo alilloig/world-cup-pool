@@ -1,0 +1,43 @@
+{
+  "reviewer": "sui-move-idioms",
+  "cycle": "C4",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "C4-IDIOM-01",
+      "severity": "medium",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 127,
+      "title": "Struct-field readers use `.content[$f]` instead of the canonical `.content.fields[$f]` — undocumented flattening, brittle across sui versions",
+      "detail": "Every on-chain struct read (pool_field L126-129, table_id L132-134, clock_now_ms L114, the Competition/Pool inline reads at L270-273/L316/L395, and the dynamic-field name/value reads at L149/L154 via .content.name/.content.value) reads Move struct fields directly under `.content.X`. The canonical JSON shape that `sui client object --json` mirrors (SuiParsedData::MoveObject, per .sui-docs/references/cli/client.mdx L125-135) nests the parsed struct fields one level deeper, under `.content.fields.X`, alongside `.content.dataType=='moveObject'` and `.content.type`. The bundled corpus carries no literal `--json` sample for a custom struct, so I could not confirm from docs alone that this CLI build flattens `.fields` away. The committed run log (tests/integration_notes.md L70-147) shows all 32 assertions passing with concrete non-null values (team_count=2, entry_fee=100000000, alice_score=14, final_home_slot=0), which is strong empirical evidence that THIS sui 1.69.2 build returns values where the script reads them — so this is NOT a 'script silently no-ops' defect today (hence medium, not critical). The risk is forward-fragility: these paths are unconventional and undocumented, and a future sui CLI that restores the standard `.content.fields` nesting would turn every struct read to `null`/empty, silently breaking the runner — and some `expected=0`/absent-path assertions (see C4-IDIOM-03) could then pass vacuously rather than fail loudly.",
+      "suggested_fix": "Make the readers tolerant of both shapes so they survive a CLI schema shift, e.g. in pool_field/table_id/clock_now_ms select `(.content.fields[$f] // .content[$f])` (and `(.content.fields.id // .content.id)`, `(.content.fields.name // .content.name)`, `(.content.fields.value // .content.value)` for the table helpers). Add a one-line comment recording which `sui --version` the `.content.X` flattening was observed against, since the script's correctness is pinned to that observed behavior."
+    },
+    {
+      "id": "C4-IDIOM-02",
+      "severity": "low",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 223,
+      "title": "`test-publish --build-env mainnet` for a localnet run — correct command, but `mainnet` is a semantically odd build-env choice",
+      "detail": "Using `sui client test-publish` is the documented, idiomatic path for publishing to a localnet that has no `[environments]`/published-at in Move.toml: .sui-docs/develop/manage-packages/move-package-management.mdx L25, L234, L444-452 explicitly recommend test-publish for local networks specifically so you don't pollute Published.toml with ephemeral addresses. The ephemeral pubfile-per-run pattern (PUBFILE in $WORK, cleaned by the L79 trap) is exactly the intended idempotent workflow. So the command form is correct and the BookieCap-minting init runs (proven by the run log). The only smell is the VALUE `mainnet`: `--build-env` selects per-environment DEPENDENCY resolution (doc L405-413), and the doc's own examples use `--build-env testnet`. This package's Move.toml declares no `[environments]` and depends only on the implicit Sui framework, so mainnet/testnet/localnet resolve to the same framework here — `mainnet` is harmless and does NOT compile a wrong address config (the package's own address is 0x0, assigned at publish; there is no published-at to mismatch). But `mainnet` reads as a copy-paste artifact; `testnet` (matching the docs) or, cleaner still, adding a real `[environments] localnet` to Move.toml and using `--build-env localnet` would be more honest about what is being built.",
+      "suggested_fix": "Change `--build-env mainnet` to `--build-env testnet` to match the documented examples, OR add `[environments]\\nlocalnet = \"<localnet-chain-id>\"` to Move.toml and pass `--build-env localnet`. Either removes the 'why mainnet on localnet?' reader confusion. Functionally optional given there are no env-specific deps."
+    },
+    {
+      "id": "C4-IDIOM-03",
+      "severity": "low",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 159,
+      "title": "`score_of` returns 0 on absent/failed read, creating a vacuous-pass risk for the `expected=0` score assertions",
+      "detail": "score_of (L159-162) yields `0` whenever the scores-table lookup returns empty or 'null' (the `|| echo 0` fallback). The assertion `bob_score=0` (L497) therefore passes both when Bob genuinely scored 0 AND when the scores-table read silently broke (e.g. a future schema shift per C4-IDIOM-01). It is saved here only because its companion `alice_score=14` (L496) reads through the SAME helper and WOULD fail loudly on a broken read — so the pair is robust together, but the `=0` half is not self-validating. Contrast payout_field (L165-171), which returns `\"\"` on absence so `bob_share=0` (L526) and `bob_rank=2` (L515) fail rather than pass vacuously — that is the safer shape. Pure idiom/robustness nit, not a current defect.",
+      "suggested_fix": "Either have score_of echo \"\" (empty) on a genuinely-missing field and let the assertion treat present-but-zero distinctly, or add an explicit assertion that the scores table is non-empty / has the expected entry count before asserting individual zeros, so a silently-broken read can never satisfy an `expected=0` check."
+    },
+    {
+      "id": "C4-IDIOM-04",
+      "severity": "low",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 549,
+      "title": "Dead `CLAIM_COIN_VAL` capture whose comment overstates what it does",
+      "detail": "Lines 548-550 compute CLAIM_COIN_VAL and the comment says it will 'Cross-check the actual Coin object value created/transferred by the claim tx.' But the jq actually extracts the created Coin's `.objectId` (an ID, not a value), and CLAIM_COIN_VAL is never referenced again — the T-C4-10 amount check (L551) is done via pot delta (POT_BEFORE-POT_AFTER), not via the coin object. So this is dead code plus a misleading comment. Harmless to execution, but it claims a cross-check that doesn't happen.",
+      "suggested_fix": "Either delete L548-550, or make it a real cross-check: read the created Coin's balance (`.content.fields.balance // .content.balance` from `sui client object <coinId> --json`) and assert it equals ALICE_SHARE, which would genuinely corroborate the pot-delta computation rather than just restating it."
+    }
+  ]
+}

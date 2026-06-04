@@ -1,0 +1,70 @@
+{
+  "reviewer": "simplicity",
+  "cycle": "C4",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "C4-SIMP-01",
+      "severity": "low",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 202,
+      "title": "python3 is a checked prerequisite but never invoked",
+      "detail": "Line 11 documents python3 and line 202 hard-fails if it is missing, but `grep python3` finds no actual invocation anywhere in the script — all numeric coercion is done with jq (e.g. lines 128-129, 161, 178, 399). The dependency check is dead robustness: it will reject an otherwise-capable host and misleads the reader into thinking python does real work. README/ptreadme line 16 repeats the same false claim ('python3 — only used for small numeric coercions').",
+      "suggested_fix": "Drop the `command -v python3` check (line 201-202), remove python3 from the prerequisites in the header comment (line 10-11), the ptb/README.md table row (line 16), and integration_notes if mentioned. One fewer phantom dependency."
+    },
+    {
+      "id": "C4-SIMP-02",
+      "severity": "low",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 549,
+      "title": "CLAIM_COIN_VAL is computed but never used (dead code)",
+      "detail": "Lines 549-550 run a non-trivial jq pipeline to extract the created Coin's objectId into CLAIM_COIN_VAL, with a comment ('Cross-check the actual Coin object value...') promising a cross-check that never happens — the variable is never referenced again. The actual claim assertion (line 551) uses CLAIMED_AMT derived from pot_before-pot_after instead. This is the only genuinely dead computation in the file and the jq is the most opaque line in the script, so it draws the eye for no payoff. Note the jq even extracts `.objectId` (an id) but the variable is named `_VAL` (a value) and the comment talks about the coin's value — a triple mismatch suggesting abandoned work.",
+      "suggested_fix": "Either delete lines 549-550 and the preceding comment (lines 547-548 can stay trimmed), or finish the intended cross-check: extract the coin's `.content.balance` (a value, not the objectId) and assert it equals ALICE_SHARE. Deleting is the simpler fix since pot-delta already proves the amount."
+    },
+    {
+      "id": "C4-SIMP-03",
+      "severity": "medium",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 254,
+      "title": "new_match / new_round positional args are unexplained magic numbers tied to the scenario",
+      "detail": "Lines 254-255 call `new_match 0 0 1 \"$K0\" 1` and `new_match 1 \"$NT\" \"$NT\" \"$K1\" 13`. The trailing `1` and `13` are the per-match WEIGHTS that the whole T-C4-08 score assertion (alice_score=14=1+13, line 496) depends on, but they appear as bare positionals with no named constant or inline comment. A reader cannot tell weight from match-index from team-index without opening the Move source for new_match's signature. Same for the leading `0`/`1` (round index) and `0 1`/`NT NT` (team slots). Given the kickoff offsets ARE promoted to named constants (WINDOW_OFFSET_MS etc., lines 30-32) and amounts are named (FEE, line 28), leaving the weights as inline literals is an inconsistency: the two numbers the headline scoring assertion turns on are the least documented in the construction block.",
+      "suggested_fix": "Add named constants `GROUP_WEIGHT=1` and `FINAL_WEIGHT=13` (or at minimum a one-line comment `# new_match(round_idx, home_team, away_team, kickoff_ms, weight)` above line 254) so the 1+13=14 link to T-C4-08 is self-evident at the construction site, not 240 lines later."
+    },
+    {
+      "id": "C4-SIMP-04",
+      "severity": "low",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 248,
+      "title": "Team/round name byte vectors are unexplained ASCII magic",
+      "detail": "`vector[84u8,48u8]` (='T0'), `vector[71u8]` (='G'), `vector[70u8]` (='F'), and in the past-competition block `vector[80u8,48u8]` (='P0'). These ASCII code points are reverse-engineering puzzles for any reader — and the README/notes scenario sections refer to teams as 'T0','T1' and rounds 'Group','Final' as if those strings appear literally in the script, when in fact they are encoded as raw u8 decimals. Harmless to correctness but the single most opaque construction in the file relative to its triviality.",
+      "suggested_fix": "Add a trailing comment on the first occurrence, e.g. `'vector[84u8,48u8]'   --assign t0   # \"T0\"` and `'vector[71u8]' ... # \"G\" (Group)`, so names are readable without an ASCII table. No structural change needed."
+    },
+    {
+      "id": "C4-SIMP-05",
+      "severity": "low",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 23,
+      "title": "SUI binary defaults to a hardcoded ~/.local/bin path instead of PATH",
+      "detail": "`SUI=\"${SUI_BIN:-$HOME/.local/bin/sui}\"` hardcodes an install location as the default. The header comment (line 11) and README (line 14) both say 'sui CLI on PATH', so the default contradicts the documented contract: a user with sui on PATH but not in ~/.local/bin must set SUI_BIN even though the docs imply it should just work. The natural default for a 'tool on PATH' contract is `sui` (resolved via PATH), falling back to SUI_BIN only as an override.",
+      "suggested_fix": "Change to `SUI=\"${SUI_BIN:-sui}\"` so it honors PATH by default (matching the docs), and keep SUI_BIN as the explicit override. The `[[ -x \"$SUI\" ]]` check at line 200 would then need to become `command -v \"$SUI\"` to handle a bare command name."
+    },
+    {
+      "id": "C4-SIMP-06",
+      "severity": "low",
+      "file": "scripts/ptb/README.md",
+      "line": 112,
+      "title": "Docs claim new_bracket_ref is called, but the script only passes an empty bracket vector",
+      "detail": "ptb/README.md line 111-112 and integration_notes.md line 65 both state the runner assembles components 'from the public new_team / new_round / new_match / new_bracket_ref constructors via --make-move-vec'. The script never calls new_bracket_ref — at lines 257 and 417 it passes an empty bracket with `--make-move-vec \"<...BracketRef>\" \"[]\"`. Minor doc-vs-code drift: it overstates the exercised public surface (a future reader auditing AC coverage would wrongly believe bracket-ref construction is integration-tested).",
+      "suggested_fix": "Drop `new_bracket_ref` from both lists, or reword to '...with an empty BracketRef vector (no bracket refs in this scenario)'. Keeps the docs honest about what the run actually covers."
+    },
+    {
+      "id": "C4-SIMP-07",
+      "severity": "low",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 409,
+      "title": "Past-competition construction block near-duplicates the main competition block",
+      "detail": "Lines 247-259 (main competition) and 409-419 (past-kickoff competition) are structurally the same new_team/new_round/new_match/make-move-vec/create_competition chain, differing only in name bytes, round count (2 vs 1), and the kickoff timestamp. This is the only material duplication in the file. I am flagging it as a NON-action: a bash helper that parameterized this would have to thread ~10 PTB fragment args and --assign handles through the function, which in practice reads worse than the two explicit blocks — the linear PTB form is its own documentation. Recording it so the consolidator knows it was considered and deliberately left, not missed.",
+      "suggested_fix": "No change recommended. If a third competition is ever needed, reconsider a `build_competition()` helper, but for two call sites the explicit blocks are clearer than an abstraction. Leave as-is."
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "phase": "red",
+  "cycle": "C5",
+  "total": 14,
+  "passed": 0,
+  "failed": 14,
+  "assertions": [
+    { "id": "T-C5-01", "status": "fail", "detail": "scripts/testnet-publish.sh does not exist yet." },
+    { "id": "T-C5-02", "status": "fail", "detail": "scripts/seed-fifa2026.sh does not exist yet." },
+    { "id": "T-C5-03", "status": "fail", "detail": "frontend/src/config/deployment.json does not exist yet." },
+    { "id": "T-C5-04", "status": "fail", "detail": "No deployment.json, so .packageId is absent." },
+    { "id": "T-C5-05", "status": "fail", "detail": "No deployment.json, so top-level .poolId is absent." },
+    { "id": "T-C5-06", "status": "fail", "detail": "No deployment.json, so .competitionId is absent." },
+    { "id": "T-C5-07", "status": "fail", "detail": "No deployment.json, so .bookieCap is absent." },
+    { "id": "T-C5-08", "status": "fail", "detail": "No deployment.json, so .poolCap is absent." },
+    { "id": "T-C5-09", "status": "fail", "detail": "No deployment.json, so .upgradeCap custody is absent." },
+    { "id": "T-C5-10", "status": "fail", "detail": "Package not yet published to testnet; no packageId to resolve." },
+    { "id": "T-C5-11", "status": "fail", "detail": "Competition not yet created on testnet." },
+    { "id": "T-C5-12", "status": "fail", "detail": "Pool not yet created on testnet." },
+    { "id": "T-C5-13", "status": "fail", "detail": "Competition not yet seeded on testnet (no 48/6/103 object)." },
+    { "id": "T-C5-14", "status": "fail", "detail": "verification_cmd fails: deployment.json missing." }
+  ],
+  "note": "pre-implementation"
+}

@@ -1,0 +1,38 @@
+{
+  "cycle": "C2",
+  "status": "pass",
+  "goal_condition": "cycles/C2/result.json exists with status: pass AND cycles/C2/review.md has 0 critical clusters, or stop after 30 turns",
+  "goal_condition_met": true,
+  "completed_at": "2026-06-04T08:42:42Z",
+  "acceptance": ["AC-003", "AC-004", "AC-005", "AC-006"],
+  "tests": { "total": 25, "passed": 25, "failed": 0, "command": "sui move test" },
+  "build": { "command": "sui move build", "result": "clean", "errors": 0, "warnings": 0 },
+  "lsp_clean": true,
+  "best_of_n": { "n": 4, "selected_worker": 4 },
+  "green": { "selected_candidate": "worker-4", "strategy": "best-of-N (N=4)" },
+  "review": {
+    "review_md": "cycles/C2/review.md",
+    "critical_clusters": 0,
+    "high_clusters": 0,
+    "medium_clusters": 0,
+    "low_clusters": 3,
+    "info_clusters": 4,
+    "resolved_clusters": 4,
+    "verdict": "pass",
+    "reviewers": ["correctness", "simplicity", "security", "sui-move-idioms"],
+    "reviewer_model": "opus"
+  },
+  "remediation_applied": [
+    "record_bet public(package)",
+    "place_bet competition binding (EWrongCompetition)",
+    "register config-freeze (ERegistrationStarted)",
+    "window underflow additive fix",
+    "version-guard on 5 mutators"
+  ],
+  "files_affected": [
+    "sources/pool.move",
+    "sources/betting.move",
+    "tests/betting_tests.move",
+    "tests/pool_tests.move"
+  ]
+}

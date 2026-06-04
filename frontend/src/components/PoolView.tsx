@@ -25,6 +25,12 @@ const roundStatusLabel: Record<string, string> = {
   RESOLVED: 'Resolved',
 };
 
+/** Render the basis-point prize split as a human percentage string (50% / 30% / 20%). */
+function formatDistribution(bps: number[]): string {
+  if (bps.length === 0) return '—';
+  return bps.map((b) => `${b / 100}%`).join(' / ');
+}
+
 export function PoolView() {
   const client = useCurrentClient();
   const account = useCurrentAccount();
@@ -34,8 +40,13 @@ export function PoolView() {
     let cancelled = false;
     setState({ status: 'loading' });
     fetchPoolState(client)
-      .then((pool) => {
-        if (!cancelled) setState({ status: 'ready', pool });
+      .then((result) => {
+        if (cancelled) return;
+        if (result.available) {
+          setState({ status: 'ready', pool: result.pool });
+        } else {
+          setState({ status: 'error', message: result.reason });
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
@@ -85,6 +96,9 @@ export function PoolView() {
 
         <dt>Pot</dt>
         <dd>{formatMist(pool.potMist)} SUI</dd>
+
+        <dt>Prize split</dt>
+        <dd>{formatDistribution(pool.distributionBps)}</dd>
 
         <dt>Participants</dt>
         <dd>{pool.participantCount}</dd>

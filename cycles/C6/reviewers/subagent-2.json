@@ -1,0 +1,50 @@
+{
+  "reviewer": 2,
+  "dimension": "simplicity",
+  "model": "opus",
+  "summary": "Clean, genuinely minimal scaffold. No create-next-app boilerplate, no dead CSS (every class in globals.css is referenced), no unused deps, and good separation of concerns (read helpers in lib/sui.ts, provider stack in providers.tsx, presentation in components). MIST->SUI conversion is centralized in formatMist with a named MIST_PER_SUI constant; state codes are named constants (POOL_STATE) rather than bare literals. Only nitpick-level findings remain, all low severity: an over-exported internal const, a slightly roundabout roundStatus call for the headline, a carried-but-unused parsed field, and a .some() that reads more simply as .includes(). Nothing complexity-wise needs to change for a scaffold cycle.",
+  "findings": [
+    {
+      "id": "SIM-1",
+      "severity": "low",
+      "file": "frontend/src/lib/dapp-kit.ts",
+      "line": 10,
+      "title": "TESTNET_FULLNODE_URL exported but only used in this module",
+      "detail": "TESTNET_FULLNODE_URL is declared `export const` (line 10) but its only consumer is the SuiGrpcClient construction on line 21 within the same file. No other module imports it. Exporting it widens the public surface of the lib without a caller.",
+      "suggested_fix": "Drop the `export` keyword (make it a module-local const) unless a follow-up cycle is expected to import it. Cheap to re-export later if needed."
+    },
+    {
+      "id": "SIM-2",
+      "severity": "low",
+      "file": "frontend/src/lib/sui.ts",
+      "line": 89,
+      "title": "currentRoundStatus reuses roundStatus with index == pointer, obscuring intent",
+      "detail": "currentRoundStatus calls roundStatus(pool.state, pool.currentRound, pool.currentRound). Because roundIdx === currentRound, the roundStatus branch on line 67 always returns 'OPEN' for any non-CONFIGURING state (the RESOLVED branch on line 66 can never fire here). The indirection through roundStatus reads as if it could yield RESOLVED/LOCKED for the headline, but it cannot. roundStatus(idx) is genuinely useful for per-round rendering in a later cycle, but for the current-round headline it adds a small cognitive step.",
+      "suggested_fix": "Either inline the headline as `return pool.state === ACTIVE ? 'OPEN' : ...` with a short comment, or keep the call but add a one-line comment noting it always resolves to OPEN for the active state. Low priority — behavior is correct."
+    },
+    {
+      "id": "SIM-3",
+      "severity": "low",
+      "file": "frontend/src/lib/sui.ts",
+      "line": 32,
+      "title": "distributionBps parsed and typed but never consumed by any view",
+      "detail": "PoolState.distributionBps (line 32) is populated by parsePoolJson (line 111) from the on-chain `distribution` vector, but no component reads it — PoolView.tsx renders lifecycle, round status, round, entry fee, pot, participants, and viewer status only. totalRounds IS used (PoolView line 80). distributionBps is carried weight for a scaffold. Acceptable as forward-looking, but it is parse logic with no current reader.",
+      "suggested_fix": "Either surface distribution in the PoolView (e.g. payout split), or drop the field from PoolState/PoolJson/parsePoolJson until C7/C8 needs it. Leave as-is if a near-term cycle will consume it."
+    },
+    {
+      "id": "SIM-4",
+      "severity": "low",
+      "file": "frontend/src/lib/sui.ts",
+      "line": 96,
+      "title": "isRegistered uses .some(eq) where .includes is clearer",
+      "detail": "isRegistered does `pool.registered.some((addr) => addr === who)`. Since registered is `string[]`, `pool.registered.includes(who)` expresses the same membership check more directly with no callback.",
+      "suggested_fix": "Replace with `return pool.registered.includes(who);`."
+    }
+  ],
+  "cluster_counts": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 4
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "reviewer": 3,
+  "dimension": "security",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "SEC-C2-01",
+      "severity": "info",
+      "dimension": "security",
+      "file": "sources/pool.move",
+      "line": 324,
+      "title": "PRIOR CRITICAL RESOLVED: record_bet is now public(package), external forging impossible",
+      "detail": "record_bet is declared `public(package) fun record_bet<T>(...)` at pool.move:324. A package-wide grep confirms the only caller is betting::place_bet at betting.move:114 (`pool.record_bet(who, match_idx, selection)`), which lives in the same package (world_cup_pool::betting). No public surface writes directly into pool.bets. An external package therefore cannot forge a bet into the shared Pool: it cannot name the function (visibility) and cannot reach the table any other way. Prior CRITICAL fully resolved.",
+      "suggestion": "No action. Binding is correct.",
+      "confidence": "high"
+    },
+    {
+      "id": "SEC-C2-02",
+      "severity": "info",
+      "dimension": "security",
+      "file": "sources/betting.move",
+      "line": 90,
+      "title": "PRIOR HIGH RESOLVED: place_bet binds the supplied Competition to the pool before any rule",
+      "detail": "place_bet now asserts object::id(competition) == pool.competition_id() with EWrongCompetition as step 0 (betting.move:90), strictly before every rule that derives from the competition: round-kind lookup (match_round/round_is_knockout, lines 98-100), the round-status/open gate (line 106), and the clock-window gate (lines 111-112). The accessor is correct: pool.competition_id() returns the competition_id: ID field stamped at create_pool from object::id(competition) (pool.move:115). A bettor can no longer substitute a foreign frozen Competition to defeat the knockout-draw or window rules. Covered by test betting_tests::place_bet_foreign_competition_rejected (expected_failure EWrongCompetition). Prior HIGH fully resolved.",
+      "suggestion": "No action. Assertion is present, correct, and ordered first.",
+      "confidence": "high"
+    },
+    {
+      "id": "SEC-C2-03",
+      "severity": "info",
+      "dimension": "security",
+      "file": "sources/betting.move",
+      "line": 112,
+      "title": "PRIOR MEDIUM RESOLVED: window check is additive, no u64 underflow abort path",
+      "detail": "The window gate is written additively: clock.timestamp_ms() + WINDOW_CLOSE_LEAD_MS < first_kickoff (betting.move:112). There is no first_kickoff - 60_000 subtraction anywhere, so the prior underflow-abort foot-gun (when earliest kickoff < 60s) is gone. Boundary semantics are exact and tested: bet_exactly_at_window_close_rejected (EWindowClosed at == close) and bet_strictly_before_window_close_accepted. The only residual is an additive overflow requiring timestamp_ms() within 60_000 ms of u64::MAX (~year 584,942,417), which is not reachable. Prior MEDIUM fully resolved.",
+      "suggestion": "No action. Additive form is the correct fix.",
+      "confidence": "high"
+    },
+    {
+      "id": "SEC-C2-04",
+      "severity": "info",
+      "dimension": "security",
+      "file": "sources/betting.move",
+      "line": 114,
+      "title": "version guard on place_bet path lands inside record_bet, after read-only checks",
+      "detail": "The remediation added assert_version to record_bet (pool.move:325), so the bet-write path is version-guarded. place_bet itself does not call assert_version; its pre-write checks (competition_id, is_registered, has_bet, round_status) are all read-only accessors, and the single state mutation (pool.bets.add) only runs via record_bet, which aborts first on a version mismatch. So an old-schema pool driven through new logic can never mutate bet state. Sound. It is marginally later than the other mutators (which assert_version as their first statement), but because no write precedes record_bet there is no observable difference. Noting only for consistency.",
+      "suggestion": "Optional: for symmetry with set_entry_fee/set_distribution/activate/register, assert version at the top of place_bet. Behaviorally equivalent today.",
+      "confidence": "high"
+    }
+  ],
+  "summary": "Re-review of CURRENT pool.move + betting.move confirms all three prior findings fully resolved: record_bet is public(package) with its sole caller being intra-package betting::place_bet (SEC-C2-01 CRITICAL closed); place_bet binds the supplied Competition via object::id == pool.competition_id() as its first assertion, ahead of every round-kind/window/state rule (SEC-C2-02 HIGH closed); the window is checked additively with no subtraction/underflow path (SEC-C2-03 MEDIUM closed). Full security pass found the admin surface sound: set_entry_fee/set_distribution/activate all gate on cap-by-ID (assert_configuring: cap.pool_id == object::id(pool)) plus the Configuring state; config is frozen post-activation AND post-first-registration; register escrows via Balance<T> pot.join with exact-fee + no-double-register guards (pot == fee * participant_count holds); every shared-object mutator is version-guarded; Clock is taken by immutable ref throughout; no caller-controlled value can violate an invariant. Only residual is INFO: the bet-path version guard lands inside record_bet rather than atop place_bet (behaviorally equivalent). 25/25 tests pass. No new issues introduced by the fixes.",
+  "verdict": "pass",
+  "prior_findings_resolved": true,
+  "timestamp": "2026-06-04T08:38:22Z"
+}

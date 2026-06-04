@@ -1,0 +1,65 @@
+{
+  "spec_path": ".forge/spec.md",
+  "phase": "cycle-plan",
+  "current_cycle": "C6",
+  "light_mode": false,
+  "quick_mode": false,
+  "reviewer": {
+    "model": "opus",
+    "dimensions": [
+      "correctness",
+      "simplicity",
+      "security",
+      "sui-move-idioms"
+    ]
+  },
+  "cycles": {
+    "C1": {
+      "status": "pass",
+      "goal_condition": "cycles/C1/result.json exists with status: pass AND cycles/C1/review.md has 0 critical clusters, or stop after 30 turns",
+      "started_at": "2026-06-04T07:32:09.260Z",
+      "completed_at": "2026-06-04T07:53:54.068Z"
+    },
+    "C2": {
+      "status": "pass",
+      "goal_condition": "cycles/C2/result.json exists with status: pass AND cycles/C2/review.md has 0 critical clusters, or stop after 30 turns",
+      "started_at": "2026-06-04T07:53:59.281Z",
+      "completed_at": "2026-06-04T08:44:00.777Z"
+    },
+    "C3": {
+      "status": "pass",
+      "goal_condition": "cycles/C3/result.json exists with status: pass AND cycles/C3/review.md has 0 critical clusters, or stop after 30 turns",
+      "started_at": "2026-06-04T08:44:00.778Z",
+      "completed_at": "2026-06-04T09:26:02.265Z"
+    },
+    "C4": {
+      "status": "pass",
+      "goal_condition": "cycles/C4/result.json exists with status: pass AND cycles/C4/review.md has 0 critical clusters, or stop after 30 turns",
+      "started_at": "2026-06-04T09:26:02.266Z",
+      "completed_at": "2026-06-04T10:12:48.175Z"
+    },
+    "C5": {
+      "status": "pass",
+      "goal_condition": "cycles/C5/result.json exists with status: pass AND cycles/C5/review.md has 0 critical clusters, or stop after 30 turns",
+      "started_at": "2026-06-04T10:12:48.176Z",
+      "completed_at": "2026-06-04T10:41:38.973Z"
+    },
+    "C6": {
+      "status": "in_progress",
+      "goal_condition": "cycles/C6/result.json exists with status: pass AND cycles/C6/review.md has 0 critical clusters, or stop after 30 turns",
+      "started_at": "2026-06-04T10:41:38.974Z"
+    },
+    "C7": {
+      "status": "pending",
+      "goal_condition": "cycles/C7/result.json exists with status: pass AND cycles/C7/review.md has 0 critical clusters, or stop after 30 turns"
+    },
+    "C8": {
+      "status": "pending",
+      "goal_condition": "cycles/C8/result.json exists with status: pass AND cycles/C8/review.md has 0 critical clusters, or stop after 30 turns"
+    },
+    "C9": {
+      "status": "pending",
+      "goal_condition": "cycles/C9/result.json exists with status: pass AND cycles/C9/review.md has 0 critical clusters AND e2e scenarios E-001..E-007 are exercised by this cycle, or stop after 30 turns"
+    }
+  }
+}

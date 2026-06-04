@@ -1,0 +1,16 @@
+{
+  "reviewer": "correctness",
+  "cycle": "C5",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "C5-CORR-01",
+      "severity": "info",
+      "file": "scripts/seed-fifa2026.sh",
+      "line": 26,
+      "title": "R32 first-round knockout slots intentionally left as NO_TEAM with no bracket refs feeding them",
+      "detail": "Matches 72..87 (R32) are created with both slots = no_team() and there are no BracketRefs whose to_match is in 72..87 (the 30 refs only wire R32->R16->QF->SF->Final). This is correct per competition.move semantics: R32 entrants are determined by group-stage seeding applied later (out of AC-011 scope), not by bracket winner-advancement. Verified on-chain: every match in 72..102 has home_slot=away_slot=18446744073709551615, and bracket refs start at from_match=72. Recording as info so a later reviewer does not mistake the absence of R32-feeding refs for a wiring gap.",
+      "suggested_fix": "None. Behavior is correct; the script comment already documents that R32 slots are filled later via seeding."
+    }
+  ]
+}

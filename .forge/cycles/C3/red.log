@@ -1,0 +1,476 @@
+INCLUDING DEPENDENCY MoveStdlib
+INCLUDING DEPENDENCY Sui
+BUILDING world_cup_pool
+[0m[1m[38;5;9merror[E03002][0m[1m: unbound module[0m
+   [0m[34m┌─[0m ./tests/payout_tests.move:68:5
+   [0m[34m│[0m
+[0m[34m68[0m [0m[34m│[0m use [0m[31mworld_cup_pool::scoring[0m;
+   [0m[34m│[0m     [0m[31m^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid 'use'. Unbound module: 'world_cup_pool::scoring'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:168:5
+    [0m[34m│[0m
+[0m[34m168[0m [0m[34m│[0m     [0m[31mpool::submit_group_results<SUI>[0m(&mut p, &cap, &comp, 0, winners, seeding, scenario.ctx());
+    [0m[34m│[0m     [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'submit_group_results' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:180:5
+    [0m[34m│[0m
+[0m[34m180[0m [0m[34m│[0m     [0m[31mpool::submit_knockout_results<SUI>[0m(&mut p, &cap, &comp, round_idx, winners, scenario.ctx());
+    [0m[34m│[0m     [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'submit_knockout_results' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:191:5
+    [0m[34m│[0m
+[0m[34m191[0m [0m[34m│[0m     [0m[31mpool::conclude<SUI>[0m(&mut p, &cap);
+    [0m[34m│[0m     [0m[31m^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'conclude' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:260:20
+    [0m[34m│[0m
+[0m[34m260[0m [0m[34m│[0m         assert_eq!([0m[31mpool::score_of<SUI>[0m(&p, ALICE), 14);
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'score_of' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:261:20
+    [0m[34m│[0m
+[0m[34m261[0m [0m[34m│[0m         assert_eq!([0m[31mpool::score_of<SUI>[0m(&p, BOB), 0);
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'score_of' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:262:20
+    [0m[34m│[0m
+[0m[34m262[0m [0m[34m│[0m         assert_eq!([0m[31mpool::rank_of<SUI>[0m(&p, ALICE), 1);
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'rank_of' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:263:20
+    [0m[34m│[0m
+[0m[34m263[0m [0m[34m│[0m         assert_eq!([0m[31mpool::rank_of<SUI>[0m(&p, BOB), 2);
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'rank_of' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;11mwarning[W09002][0m[1m: unused variable[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:279:9
+    [0m[34m│[0m
+[0m[34m279[0m [0m[34m│[0m     let [0m[33mdist[0m = vector[6_000, 4_000];
+    [0m[34m│[0m         [0m[33m^^^^[0m [0m[33mUnused local variable 'dist'. Consider removing or prefixing with an underscore: '_dist'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m This warning can be suppressed with '#[allow(unused_variable)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:279:30
+    [0m[34m│[0m
+[0m[34m279[0m [0m[34m│[0m     let dist = vector[6_000, [0m[33m4_000[0m];
+    [0m[34m│[0m                              [0m[33m^^^^^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W09002][0m[1m: unused variable[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:281:9
+    [0m[34m│[0m
+[0m[34m281[0m [0m[34m│[0m     let [0m[33mpoints[0m = vector[10, 5];
+    [0m[34m│[0m         [0m[33m^^^^^^[0m [0m[33mUnused local variable 'points'. Consider removing or prefixing with an underscore: '_points'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m This warning can be suppressed with '#[allow(unused_variable)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:281:29
+    [0m[34m│[0m
+[0m[34m281[0m [0m[34m│[0m     let points = vector[10, [0m[33m5[0m];
+    [0m[34m│[0m                             [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;9merror[E03006][0m[1m: unexpected name in this position[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:283:18
+    [0m[34m│[0m
+[0m[34m283[0m [0m[34m│[0m     let shares = [0m[31mscoring[0m::allocate(pot, dist, points);
+    [0m[34m│[0m                  [0m[31m^^^^^^^[0m [0m[31mCould not resolve the name 'scoring'[0m
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:286:23
+    [0m[34m│[0m
+[0m[34m286[0m [0m[34m│[0m     assert_eq!(shares[[0m[33m0[0m], 600); // 60% of 1000
+    [0m[34m│[0m                       [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:287:23
+    [0m[34m│[0m
+[0m[34m287[0m [0m[34m│[0m     assert_eq!(shares[[0m[33m1[0m], 400); // 40% of 1000
+    [0m[34m│[0m                       [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:289:24
+    [0m[34m│[0m
+[0m[34m289[0m [0m[34m│[0m     let total = shares[[0m[33m0[0m] + shares[1];
+    [0m[34m│[0m                        [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:289:36
+    [0m[34m│[0m
+[0m[34m289[0m [0m[34m│[0m     let total = shares[0] + shares[[0m[33m1[0m];
+    [0m[34m│[0m                                    [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W09002][0m[1m: unused variable[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:300:9
+    [0m[34m│[0m
+[0m[34m300[0m [0m[34m│[0m     let [0m[33mpot[0m = 1_000;
+    [0m[34m│[0m         [0m[33m^^^[0m [0m[33mUnused local variable 'pot'. Consider removing or prefixing with an underscore: '_pot'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m This warning can be suppressed with '#[allow(unused_variable)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:300:15
+    [0m[34m│[0m
+[0m[34m300[0m [0m[34m│[0m     let pot = [0m[33m1_000[0m;
+    [0m[34m│[0m               [0m[33m^^^^^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W09002][0m[1m: unused variable[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:301:9
+    [0m[34m│[0m
+[0m[34m301[0m [0m[34m│[0m     let [0m[33mdist[0m = vector[10_000];
+    [0m[34m│[0m         [0m[33m^^^^[0m [0m[33mUnused local variable 'dist'. Consider removing or prefixing with an underscore: '_dist'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m This warning can be suppressed with '#[allow(unused_variable)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:301:23
+    [0m[34m│[0m
+[0m[34m301[0m [0m[34m│[0m     let dist = vector[[0m[33m10_000[0m];
+    [0m[34m│[0m                       [0m[33m^^^^^^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W09002][0m[1m: unused variable[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:303:9
+    [0m[34m│[0m
+[0m[34m303[0m [0m[34m│[0m     let [0m[33mpoints[0m = vector[10, 10];
+    [0m[34m│[0m         [0m[33m^^^^^^[0m [0m[33mUnused local variable 'points'. Consider removing or prefixing with an underscore: '_points'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m This warning can be suppressed with '#[allow(unused_variable)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:303:25
+    [0m[34m│[0m
+[0m[34m303[0m [0m[34m│[0m     let points = vector[[0m[33m10[0m, 10];
+    [0m[34m│[0m                         [0m[33m^^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;9merror[E03006][0m[1m: unexpected name in this position[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:305:18
+    [0m[34m│[0m
+[0m[34m305[0m [0m[34m│[0m     let shares = [0m[31mscoring[0m::allocate(pot, dist, points);
+    [0m[34m│[0m                  [0m[31m^^^^^^^[0m [0m[31mCould not resolve the name 'scoring'[0m
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:309:23
+    [0m[34m│[0m
+[0m[34m309[0m [0m[34m│[0m     assert_eq!(shares[[0m[33m0[0m], 500);
+    [0m[34m│[0m                       [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:310:23
+    [0m[34m│[0m
+[0m[34m310[0m [0m[34m│[0m     assert_eq!(shares[[0m[33m1[0m], 500);
+    [0m[34m│[0m                       [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:311:23
+    [0m[34m│[0m
+[0m[34m311[0m [0m[34m│[0m     assert_eq!(shares[[0m[33m0[0m] + shares[1], 1_000);
+    [0m[34m│[0m                       [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:311:35
+    [0m[34m│[0m
+[0m[34m311[0m [0m[34m│[0m     assert_eq!(shares[0] + shares[[0m[33m1[0m], 1_000);
+    [0m[34m│[0m                                   [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W09002][0m[1m: unused variable[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:321:9
+    [0m[34m│[0m
+[0m[34m321[0m [0m[34m│[0m     let [0m[33mdist[0m = vector[10_000];
+    [0m[34m│[0m         [0m[33m^^^^[0m [0m[33mUnused local variable 'dist'. Consider removing or prefixing with an underscore: '_dist'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m This warning can be suppressed with '#[allow(unused_variable)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:321:23
+    [0m[34m│[0m
+[0m[34m321[0m [0m[34m│[0m     let dist = vector[[0m[33m10_000[0m];
+    [0m[34m│[0m                       [0m[33m^^^^^^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W09002][0m[1m: unused variable[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:322:9
+    [0m[34m│[0m
+[0m[34m322[0m [0m[34m│[0m     let [0m[33mpoints[0m = vector[10, 10, 10];
+    [0m[34m│[0m         [0m[33m^^^^^^[0m [0m[33mUnused local variable 'points'. Consider removing or prefixing with an underscore: '_points'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m This warning can be suppressed with '#[allow(unused_variable)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:322:25
+    [0m[34m│[0m
+[0m[34m322[0m [0m[34m│[0m     let points = vector[[0m[33m10[0m, 10, 10];
+    [0m[34m│[0m                         [0m[33m^^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;9merror[E03006][0m[1m: unexpected name in this position[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:324:18
+    [0m[34m│[0m
+[0m[34m324[0m [0m[34m│[0m     let shares = [0m[31mscoring[0m::allocate(pot, dist, points);
+    [0m[34m│[0m                  [0m[31m^^^^^^^[0m [0m[31mCould not resolve the name 'scoring'[0m
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:327:23
+    [0m[34m│[0m
+[0m[34m327[0m [0m[34m│[0m     assert_eq!(shares[[0m[33m0[0m], 333);
+    [0m[34m│[0m                       [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:328:23
+    [0m[34m│[0m
+[0m[34m328[0m [0m[34m│[0m     assert_eq!(shares[[0m[33m1[0m], 333);
+    [0m[34m│[0m                       [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:329:23
+    [0m[34m│[0m
+[0m[34m329[0m [0m[34m│[0m     assert_eq!(shares[[0m[33m2[0m], 333);
+    [0m[34m│[0m                       [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:331:24
+    [0m[34m│[0m
+[0m[34m331[0m [0m[34m│[0m     let total = shares[[0m[33m0[0m] + shares[1] + shares[2];
+    [0m[34m│[0m                        [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:331:36
+    [0m[34m│[0m
+[0m[34m331[0m [0m[34m│[0m     let total = shares[0] + shares[[0m[33m1[0m] + shares[2];
+    [0m[34m│[0m                                    [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;11mwarning[W04039][0m[1m: unable to determine principal type for literal[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:331:48
+    [0m[34m│[0m
+[0m[34m331[0m [0m[34m│[0m     let total = shares[0] + shares[1] + shares[[0m[33m2[0m];
+    [0m[34m│[0m                                                [0m[33m^[0m [0m[33mCould not determine a concrete type for this numeric literal, so defaulting to 'u64'[0m
+    [0m[34m│[0m
+    [0m[34m=[0m To avoid this warning, add an explicit type annotation, e.g., '<num>u64'
+    [0m[34m=[0m This warning can be suppressed with '#[allow(untyped_literal)]' applied to the 'module' or module member ('const', 'fun', or 'struct')
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:367:17
+    [0m[34m│[0m
+[0m[34m367[0m [0m[34m│[0m         share = [0m[31mpool::claimable_share<SUI>[0m(&p, ALICE);
+    [0m[34m│[0m                 [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'claimable_share' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:379:20
+    [0m[34m│[0m
+[0m[34m379[0m [0m[34m│[0m         let coin = [0m[31mpool::claim<SUI>[0m(&mut p, scenario.ctx());
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'claim' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:382:17
+    [0m[34m│[0m
+[0m[34m382[0m [0m[34m│[0m         assert!([0m[31mpool::has_claimed<SUI>[0m(&p, ALICE));
+    [0m[34m│[0m                 [0m[31m^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'has_claimed' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E04010][0m[1m: cannot infer type[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:383:9
+    [0m[34m│[0m
+[0m[34m383[0m [0m[34m│[0m         [0m[31mcoin::burn_for_testing(coin)[0m;
+    [0m[34m│[0m         [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mCould not infer this type. Try adding an annotation[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:413:20
+    [0m[34m│[0m
+[0m[34m413[0m [0m[34m│[0m         let coin = [0m[31mpool::claim<SUI>[0m(&mut p, scenario.ctx());
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'claim' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E04010][0m[1m: cannot infer type[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:414:9
+    [0m[34m│[0m
+[0m[34m414[0m [0m[34m│[0m         [0m[31mcoin::burn_for_testing(coin)[0m;
+    [0m[34m│[0m         [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mCould not infer this type. Try adding an annotation[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:422:20
+    [0m[34m│[0m
+[0m[34m422[0m [0m[34m│[0m         let coin = [0m[31mpool::claim<SUI>[0m(&mut p, scenario.ctx());
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'claim' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E04010][0m[1m: cannot infer type[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:423:9
+    [0m[34m│[0m
+[0m[34m423[0m [0m[34m│[0m         [0m[31mcoin::burn_for_testing(coin)[0m;
+    [0m[34m│[0m         [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mCould not infer this type. Try adding an annotation[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:456:20
+    [0m[34m│[0m
+[0m[34m456[0m [0m[34m│[0m         let coin = [0m[31mpool::claim<SUI>[0m(&mut p, scenario.ctx());
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'claim' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E04010][0m[1m: cannot infer type[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:457:9
+    [0m[34m│[0m
+[0m[34m457[0m [0m[34m│[0m         [0m[31mcoin::burn_for_testing(coin)[0m;
+    [0m[34m│[0m         [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mCould not infer this type. Try adding an annotation[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:485:20
+    [0m[34m│[0m
+[0m[34m485[0m [0m[34m│[0m         let coin = [0m[31mpool::claim<SUI>[0m(&mut p, scenario.ctx());
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'claim' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E04010][0m[1m: cannot infer type[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:486:9
+    [0m[34m│[0m
+[0m[34m486[0m [0m[34m│[0m         [0m[31mcoin::burn_for_testing(coin)[0m;
+    [0m[34m│[0m         [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mCould not infer this type. Try adding an annotation[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:524:21
+    [0m[34m│[0m
+[0m[34m524[0m [0m[34m│[0m         bob_share = [0m[31mpool::claimable_share<SUI>[0m(&p, BOB);
+    [0m[34m│[0m                     [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'claimable_share' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:533:20
+    [0m[34m│[0m
+[0m[34m533[0m [0m[34m│[0m         let coin = [0m[31mpool::claim<SUI>[0m(&mut p, scenario.ctx());
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'claim' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E04010][0m[1m: cannot infer type[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:534:9
+    [0m[34m│[0m
+[0m[34m534[0m [0m[34m│[0m         [0m[31mcoin::burn_for_testing(coin)[0m;
+    [0m[34m│[0m         [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mCould not infer this type. Try adding an annotation[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:543:20
+    [0m[34m│[0m
+[0m[34m543[0m [0m[34m│[0m         assert_eq!([0m[31mpool::claimable_share<SUI>[0m(&p, BOB), bob_share);
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'claimable_share' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:544:20
+    [0m[34m│[0m
+[0m[34m544[0m [0m[34m│[0m         let coin = [0m[31mpool::claim<SUI>[0m(&mut p, scenario.ctx());
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'claim' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E04010][0m[1m: cannot infer type[0m
+    [0m[34m┌─[0m ./tests/payout_tests.move:546:9
+    [0m[34m│[0m
+[0m[34m546[0m [0m[34m│[0m         [0m[31mcoin::burn_for_testing(coin)[0m;
+    [0m[34m│[0m         [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mCould not infer this type. Try adding an annotation[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/scoring_tests.move:211:5
+    [0m[34m│[0m
+[0m[34m211[0m [0m[34m│[0m     [0m[31mpool::submit_group_results<SUI>[0m(&mut p, &cap, &comp, round_idx, winners, seeding, scenario.ctx());
+    [0m[34m│[0m     [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'submit_group_results' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/scoring_tests.move:223:5
+    [0m[34m│[0m
+[0m[34m223[0m [0m[34m│[0m     [0m[31mpool::submit_knockout_results<SUI>[0m(&mut p, &cap, &comp, round_idx, winners, scenario.ctx());
+    [0m[34m│[0m     [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'submit_knockout_results' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/scoring_tests.move:270:20
+    [0m[34m│[0m
+[0m[34m270[0m [0m[34m│[0m         assert_eq!([0m[31mpool::populated_slot<SUI>[0m(&p, 1, 0), BRA);
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'populated_slot' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/scoring_tests.move:271:20
+    [0m[34m│[0m
+[0m[34m271[0m [0m[34m│[0m         assert_eq!([0m[31mpool::populated_slot<SUI>[0m(&p, 1, 1), ESP);
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'populated_slot' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/scoring_tests.move:330:9
+    [0m[34m│[0m
+[0m[34m330[0m [0m[34m│[0m         [0m[31mpool::submit_group_results<SUI>[0m(
+    [0m[34m│[0m         [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'submit_group_results' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/scoring_tests.move:413:20
+    [0m[34m│[0m
+[0m[34m413[0m [0m[34m│[0m         assert_eq!([0m[31mpool::populated_slot<SUI>[0m(&p, 2, 0), BRA);
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'populated_slot' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/scoring_tests.move:454:20
+    [0m[34m│[0m
+[0m[34m454[0m [0m[34m│[0m         assert_eq!([0m[31mpool::score_of<SUI>[0m(&p, ALICE), 16);
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'score_of' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/scoring_tests.move:484:20
+    [0m[34m│[0m
+[0m[34m484[0m [0m[34m│[0m         assert_eq!([0m[31mpool::score_of<SUI>[0m(&p, ALICE), 0);
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'score_of' in module 'world_cup_pool::pool'[0m
+
+[0m[1m[38;5;9merror[E03003][0m[1m: unbound module member[0m
+    [0m[34m┌─[0m ./tests/scoring_tests.move:536:20
+    [0m[34m│[0m
+[0m[34m536[0m [0m[34m│[0m         assert_eq!([0m[31mpool::score_of<SUI>[0m(&p, BOB), 32);
+    [0m[34m│[0m                    [0m[31m^^^^^^^^^^^^^^^^^^^[0m [0m[31mInvalid module access. Unbound function 'score_of' in module 'world_cup_pool::pool'[0m
+

@@ -1,0 +1,8 @@
+{
+  "n": 3,
+  "selected_worker": 3,
+  "strategy": "best-of-N (N=3)",
+  "rationale": "Only candidate with overflow-safe u128 intermediate math in scoring::allocate (worker-1/2 do pot*bps in u64); cleanest slot model via a single slots table with a no_team() sentinel; submit guards derived from round_status() (consistent with C1/C2 derived-status pattern, unlike worker-2's lazy round_count bootstrap); lowest state surface via a consolidated ParticipantRecord vs worker-1's six duplicated tables.",
+  "tests": { "total": 46, "passed": 46, "failed": 0 },
+  "warnings": 0
+}

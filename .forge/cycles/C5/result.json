@@ -1,0 +1,91 @@
+{
+  "cycle": "C5",
+  "status": "pass",
+  "kind": "deploy",
+  "goal_condition": "cycles/C5/result.json exists with status: pass AND cycles/C5/review.md has 0 critical clusters, or stop after 30 turns",
+  "goal_condition_met": true,
+  "completed_at": "2026-06-04T12:30:00Z",
+  "summary": "Persistent testnet publish + FIFA 2026 seed + frontend config export (authoritative AC-011). Published world_cup_pool to testnet (packageId 0x4524ba29...483a, digest 3HUPBUJJ...), retaining the standard 0x2::package::UpgradeCap (custody = deployer) and the singleton BookieCap. Seeded the FIFA 2026 demo Competition (48 teams / 6 rounds / 103 matches / 30 bracket refs, no third-place) and FROZE it (Immutable) in a SINGLE ~192-command PTB built programmatically in bash (no split needed, first attempt). Created the SUI demo Pool (Shared) + PoolCap, set entry_fee 0.1 SUI and distribution [5000,3000,2000] bps. Exported frontend/src/config/deployment.json with top-level packageId and poolId plus all six IDs, UpgradeCap custody, and competition metadata. 14/14 assertions verified against live testnet (red was 0/14). activate intentionally skipped (out of AC-011; pool left Configuring for later cycles).",
+  "winner_worker": "single-deploy (single-implementer, real testnet execution)",
+  "verification_cmd": "test -s frontend/src/config/deployment.json && jq -e '.packageId and .poolId' frontend/src/config/deployment.json",
+  "assertions": "14/14",
+  "acceptance": ["AC-011"],
+  "acceptance_covered": ["AC-011"],
+  "tests": {
+    "total": 14,
+    "passed": 14,
+    "failed": 0,
+    "command": "ran scripts/testnet-publish.sh + scripts/seed-fifa2026.sh, then asserted each T-C5-NN via sui client object --json against testnet + the jq verification_cmd (see cycles/C5/integration_notes.md)"
+  },
+  "green": {
+    "selected_candidate": "single-deploy",
+    "strategy": "single deterministic testnet publish+seed (best-of-N N/A for irreversible deploy)"
+  },
+  "review": {
+    "review_md": "cycles/C5/review.md",
+    "critical_clusters": 0,
+    "high_clusters": 0,
+    "medium_clusters": 2,
+    "low_clusters": 1,
+    "verdict": "pass",
+    "reviewers": ["correctness", "security", "simplicity", "sui-move-idioms"],
+    "reviewer_model": "opus"
+  },
+  "review_clusters": { "critical": 0, "high": 0, "medium": 2, "low": 1 },
+  "remediation": {
+    "critical_fixed": 0,
+    "high_fixed": 0,
+    "medium_fixed": 1,
+    "medium_deferred": 1,
+    "low_fixed": 3,
+    "regression_tests_added": 0,
+    "new_tests": [],
+    "note": "Cluster B (Move.lock upgrade-readiness, C5-IDIOM-01/02) counted as medium_fixed: already satisfied by the committed Published.toml, which under CLI 1.69.2's new package system (1.63+) is the modern publication-tracking file (original-id=published-at=0x4524ba29...483a, version 1, upgrade-capability=0x75cb44f5...236b, chain-id 4c78adac). 'sui move manage-package' does NOT exist in 1.69.2 and Move.lock holds only pinned deps in the new system; no Move.lock/Move.toml edit made and sui move build stays clean. Cluster C low fixes: C5-SEC-01 (DIST_BPS sum==10000 + >0 fail-fast guard), C5-IDIOM-05 (strict 0x+64-hex assert_id on PKG/BOOKIE_CAP), C5-SEC-02 (repo-root .gitignore for *.raw.json/*.err/Pub.*.toml). Cluster A (medium, shared-helper duplication C5-SIMP-01/02/06/08) deferred: refactor would re-touch the shipped/verified C4 localnet-lifecycle.sh. Cosmetic lows deferred: C5-SIMP-03/04/05/07, C5-IDIOM-03. bash -n clean on both scripts; no testnet re-execution; deployment.json verification_cmd still true."
+  },
+  "deferred": [
+    "Cluster A (medium) shared-helper lib refactor (C5-SIMP-01/02/06/08): extracting scripts/lib/sui-helpers.sh would re-touch the already-shipped/verified C4 localnet-lifecycle.sh and deploy scripts; cosmetic maintainability only, non-blocking.",
+    "Cluster C cosmetics (low): C5-SIMP-03 unused NOTES vars, C5-SIMP-04 no-op trailing export, C5-SIMP-05 duplicate seed artifact copies (intentional dual-path mirror), C5-SIMP-07 array-length command-count print, C5-IDIOM-03 0x2::tx_context::sender cosmetic normalization.",
+    "activate skipped intentionally (not required by AC-011; pool left in Configuring for C6+/C9; opt-in via ACTIVATE=1)"
+  ],
+  "files_affected": [
+    "scripts/testnet-publish.sh",
+    "scripts/seed-fifa2026.sh",
+    "frontend/src/config/deployment.json",
+    ".gitignore"
+  ],
+  "files_affected_remediation": [
+    "scripts/seed-fifa2026.sh (DIST_BPS sum/positivity guard + strict assert_id 0x+64-hex on PKG/BOOKIE_CAP)",
+    ".gitignore (new: ignore cycles/**/*.raw.json, cycles/**/*.err, .forge green raw/err, Pub.*.toml)"
+  ],
+  "deployment": {
+    "network": "testnet",
+    "packageId": "0x4524ba294efec1f9be04a49f6b5452e999e01ce3340c9830da85809c7c09483a",
+    "competitionId": "0xb28da71f452dd73b9bbb2799cef050800dda93574ab806bc133e3ab31d841b08",
+    "poolId": "0x52ee10fdb3250f7921c91030bd9c8615c45636b4d0c9b78f1d1213f039cc7ea5",
+    "poolCap": "0x4263d9aeb8cbd1d4419e51373fae69725ded23096f578e7defba0985c0c97858",
+    "bookieCap": "0x0b0dccde717584a7d3be491a51739dea552049d03ab965fc670bf06589bf1758",
+    "upgradeCap": "0x75cb44f5933527e8e5e201bdea0bd38b3c95ca34848291b38be06215585b236b",
+    "publishTxDigest": "3HUPBUJJvTqTiBnif6mqXRY3CFHNgNfJSFZKGpbKqGaS",
+    "seedTxDigests": [
+      "Cdsz7TK8ofrxrF9RDjg7rMmbLkJsVaFAQ7hbD9ty5pdu",
+      "8gF664rsJvVTcTsEZqnCP7BfWC7RfM5NNNwJxBjv6LRZ",
+      "G2jad2n4ABoPoZx1RZ2CpK2bxintTQbZsNJRsKTDfPUd"
+    ]
+  },
+  "assertions_detail": [
+    { "id": "T-C5-01", "status": "pass", "detail": "scripts/testnet-publish.sh exists and is executable." },
+    { "id": "T-C5-02", "status": "pass", "detail": "scripts/seed-fifa2026.sh exists and is executable." },
+    { "id": "T-C5-03", "status": "pass", "detail": "frontend/src/config/deployment.json exists and is non-empty." },
+    { "id": "T-C5-04", "status": "pass", "detail": "packageId=0x4524ba29...483a (0x + 64 hex)." },
+    { "id": "T-C5-05", "status": "pass", "detail": "top-level poolId=0x52ee10fd...7ea5 (valid object id)." },
+    { "id": "T-C5-06", "status": "pass", "detail": "competitionId=0xb28da71f...1b08 (valid object id)." },
+    { "id": "T-C5-07", "status": "pass", "detail": "bookieCap=0x0b0dccde...1758 (valid object id)." },
+    { "id": "T-C5-08", "status": "pass", "detail": "poolCap=0x4263d9ae...7858 (valid object id)." },
+    { "id": "T-C5-09", "status": "pass", "detail": "upgradeCap.id=0x75cb44f5...236b with custody = deployer address." },
+    { "id": "T-C5-10", "status": "pass", "detail": "sui client object packageId resolves on testnet (objType==package)." },
+    { "id": "T-C5-11", "status": "pass", "detail": "Competition owner Immutable, objType ...::competition::Competition." },
+    { "id": "T-C5-12", "status": "pass", "detail": "Pool owner Shared, objType ...::pool::Pool<0x2::sui::SUI>." },
+    { "id": "T-C5-13", "status": "pass", "detail": "On-chain Competition has 48 teams, 6 rounds, 103 matches." },
+    { "id": "T-C5-14", "status": "pass", "detail": "verification_cmd passes (jq .packageId and .poolId -> true)." }
+  ]
+}

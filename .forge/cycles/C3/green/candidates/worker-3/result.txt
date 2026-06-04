@@ -1,0 +1,14 @@
+BUILD: OK (0 warnings)
+TESTS: Total 46; passed 46; failed 0
+NEW C3 TESTS (T-023..T-043): 21/21 passing
+PRIOR C1/C2 TESTS: 25/25 still passing
+
+APPROACH SUMMARY (4 lines):
+1. Tie-split: scoring::allocate insertion-sorts participants by descending points, groups ties, sums the combined bps of all funded rank-slots the tie group spans, and divides equally among ALL tied participants (integer division; unallocated dust stays in pot).
+2. Bracket auto-population: submit_knockout_results walks bracket refs; for each source match in the resolved set it resolves the actual team by checking pool.slots first (for previously seeded knockout slots), then falling back to Competition.match_slots (for group-stage matches whose teams are stored in the immutable Competition).
+3. Round-count tracking: Pool stores total_rounds (set from competition.round_count() at create_pool time) so conclude() can assert current_round >= total_rounds without requiring Competition to be passed in.
+4. Error discrimination: assert_cap_and_round_open checks ROUND_RESOLVED first (ERoundResolved) then ROUND_OPEN (ERoundNotOpen), preserving write-once semantics and out-of-order rejection as separate abort codes.
+
+CANDIDATE FILES:
+  .forge/cycles/C3/green/candidates/worker-3/sources/scoring.move
+  .forge/cycles/C3/green/candidates/worker-3/sources/pool.move

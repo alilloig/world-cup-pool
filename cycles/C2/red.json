@@ -1,0 +1,28 @@
+{
+  "phase": "red",
+  "verified": true,
+  "cmd": "sui move test",
+  "timestamp": "2026-06-04T08:00:31Z",
+  "totals": { "total": 22, "passed": 4, "failed": 18 },
+  "note": "The 4 passing tests are the C1 suite (competition_tests + the two C1 pool_tests); they must stay green. All 18 C2 tests fail because every C2 entry point in sources/pool.move and sources/betting.move is a RED-phase stub that aborts ENotImplemented (1000), distinct from every real error code so expected_failure rejection tests fail (wrong abort code) and happy-path tests fail (unexpected abort).",
+  "failing_tests": [
+    "world_cup_pool::pool_tests::configure_fee_and_distribution_in_configuring",
+    "world_cup_pool::pool_tests::single_tier_distribution_accepted",
+    "world_cup_pool::pool_tests::distribution_not_summing_to_10000_rejected",
+    "world_cup_pool::pool_tests::too_many_tiers_rejected",
+    "world_cup_pool::pool_tests::set_fee_after_activation_rejected",
+    "world_cup_pool::pool_tests::set_distribution_after_activation_rejected",
+    "world_cup_pool::pool_tests::activation_opens_round_one_and_locks_config",
+    "world_cup_pool::pool_tests::register_pays_exact_fee_into_pot",
+    "world_cup_pool::pool_tests::pot_equals_fee_times_participants",
+    "world_cup_pool::pool_tests::double_register_rejected",
+    "world_cup_pool::pool_tests::register_wrong_fee_rejected",
+    "world_cup_pool::betting_tests::bet_strictly_before_window_close_accepted",
+    "world_cup_pool::betting_tests::bet_exactly_at_window_close_rejected",
+    "world_cup_pool::betting_tests::bet_after_window_close_rejected",
+    "world_cup_pool::betting_tests::double_bet_same_match_rejected",
+    "world_cup_pool::betting_tests::unregistered_bet_rejected",
+    "world_cup_pool::betting_tests::draw_on_knockout_rejected",
+    "world_cup_pool::betting_tests::bet_on_locked_round_rejected"
+  ]
+}

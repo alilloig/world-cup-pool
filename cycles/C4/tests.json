@@ -1,0 +1,82 @@
+[
+  {
+    "id": "T-C4-01",
+    "name": "publish_creates_frozen_competition_with_expected_counts",
+    "behavior": "Publishing the package to localnet creates the Competition object. The script asserts the Competition is shared as immutable (frozen, owner == Immutable) and that its teams/rounds/matches counts match the expected fixture values seeded at publish/init time. Reading the object back from the localnet RPC confirms it is non-mutable and structurally complete.",
+    "kind": "integration",
+    "target_file": "scripts/localnet-lifecycle.sh",
+    "covers_acceptance": ["AC-001"]
+  },
+  {
+    "id": "T-C4-02",
+    "name": "create_pool_returns_shared_pool_and_poolcap_to_admin",
+    "behavior": "Calling pool::create_pool<SUI> on localnet creates a shared Pool object and returns a PoolCap. The script asserts the Pool's owner is Shared and that a PoolCap object ends up address-owned by the admin (creator) address that signed the create_pool transaction.",
+    "kind": "integration",
+    "target_file": "scripts/localnet-lifecycle.sh",
+    "covers_acceptance": ["AC-002"]
+  },
+  {
+    "id": "T-C4-03",
+    "name": "config_set_before_activate_then_locked_after",
+    "behavior": "Before activation, the admin (PoolCap holder) calls set_entry_fee and set_distribution successfully and the script asserts the on-chain config reflects the supplied entry_fee and distribution. After activate, a further set_entry_fee (or set_distribution) transaction is REJECTED (transaction fails / aborts), asserting the pool config is locked once the pool is activated.",
+    "kind": "integration",
+    "target_file": "scripts/localnet-lifecycle.sh",
+    "covers_acceptance": ["AC-003"]
+  },
+  {
+    "id": "T-C4-04",
+    "name": "register_n_participants_funds_pot_exactly",
+    "behavior": "N participants each register paying entry_fee as a Coin<SUI>. The script asserts the resulting pot_value == N * entry_fee and participant_count == N after all registrations, confirming each registration moves exactly entry_fee into the pot Balance and increments the participant tally.",
+    "kind": "integration",
+    "target_file": "scripts/localnet-lifecycle.sh",
+    "covers_acceptance": ["AC-004"]
+  },
+  {
+    "id": "T-C4-05",
+    "name": "activate_opens_first_round_betting",
+    "behavior": "Calling activate<SUI>(pool, cap, &Clock) on localnet opens betting. The script asserts the pool transitions to its active state and the first round status transitions to the open/active (bettable) state, so participants may begin placing bets.",
+    "kind": "integration",
+    "target_file": "scripts/localnet-lifecycle.sh",
+    "covers_acceptance": ["AC-005"]
+  },
+  {
+    "id": "T-C4-06",
+    "name": "place_bet_within_window_succeeds_after_lock_rejected",
+    "behavior": "place_bet<SUI> submitted while the localnet Clock is within the kickoff-minus-60s window succeeds and is recorded. A second place_bet attempt after the lock boundary (Clock advanced past kickoff-60s) is REJECTED (transaction aborts on the lock guard), asserting bets are only accepted before the per-round lock time.",
+    "kind": "integration",
+    "target_file": "scripts/localnet-lifecycle.sh",
+    "covers_acceptance": ["AC-006"]
+  },
+  {
+    "id": "T-C4-07",
+    "name": "submit_group_results_autopopulates_bracket_opens_next_rounds",
+    "behavior": "submit_group_results on localnet resolves the group round and auto-populates the knockout bracket slots from the supplied results/seeding. The script asserts the populated knockout slots match the expected teams and that subsequent rounds become submittable (the next round transitions to a state where its results can be submitted).",
+    "kind": "integration",
+    "target_file": "scripts/localnet-lifecycle.sh",
+    "covers_acceptance": ["AC-007"]
+  },
+  {
+    "id": "T-C4-08",
+    "name": "weighted_score_matches_expected_from_correct_predictions",
+    "behavior": "After results are submitted, the script reads score_of(participant) for participants with known prediction sets and asserts each equals the expected weighted score computed from their correct predictions (sum of the per-match weights for matches they predicted correctly), validating the on-chain weighted scoring on localnet.",
+    "kind": "integration",
+    "target_file": "scripts/localnet-lifecycle.sh",
+    "covers_acceptance": ["AC-008"]
+  },
+  {
+    "id": "T-C4-09",
+    "name": "tier_allocation_within_pot_ties_and_dust_handled",
+    "behavior": "After all rounds resolve, the script asserts the sum of claimable_share across all participants is <= pot_value (tier allocation never exceeds the pot), that tied participants split their tier share, and that integer-division dust is accounted for (remains in the pot rather than being created out of thin air). Confirms the payout math holds on real localnet state.",
+    "kind": "integration",
+    "target_file": "scripts/localnet-lifecycle.sh",
+    "covers_acceptance": ["AC-009"]
+  },
+  {
+    "id": "T-C4-10",
+    "name": "conclude_then_claim_returns_share_double_claim_rejected",
+    "behavior": "conclude<SUI> transitions the pool to concluded, then a funded participant's claim<SUI> returns a Coin<SUI> whose value equals their claimable_share. A second claim<SUI> by the same participant is REJECTED (aborts on already-claimed). The script asserts total claimed across all participants is <= pot_value, so the pot is never over-drawn.",
+    "kind": "integration",
+    "target_file": "scripts/localnet-lifecycle.sh",
+    "covers_acceptance": ["AC-010"]
+  }
+]

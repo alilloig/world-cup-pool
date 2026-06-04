@@ -1,0 +1,7 @@
+{
+  "worker": 3,
+  "target_files": ["sources/scoring.move", "sources/pool.move"],
+  "lines_changed": 321,
+  "blocked": false,
+  "approach_summary": "scoring::award returns weight iff prediction==outcome else 0. scoring::allocate does an insertion-sort descending by points, walks tie-groups, sums the combined bps of all funded rank-slots the group spans, divides equally among ALL tie_count participants (integer division; dust not distributed). pool.move adds total_rounds (stored from create_pool's Competition) so conclude can check current_round>=total_rounds without needing Competition at call time. Bracket auto-population resolves the actual home/away team by consulting pool.slots first then Competition.match_slots as fallback, so seeded knockout teams propagate correctly through the bracket chain."
+}

@@ -1,0 +1,82 @@
+INCLUDING DEPENDENCY MoveStdlib
+INCLUDING DEPENDENCY Sui
+BUILDING world_cup_pool
+Running Move unit tests
+[ FAIL    ] world_cup_pool::competition_tests::create_competition_encodes_data_and_version
+[ FAIL    ] world_cup_pool::competition_tests::created_competition_is_immutable
+[ FAIL    ] world_cup_pool::pool_tests::create_pool_yields_bound_cap_in_configuring_state
+[ FAIL    ] world_cup_pool::pool_tests::pool_references_its_competition
+
+Test failures:
+
+Failures in world_cup_pool::competition_tests:
+
+┌── create_competition_encodes_data_and_version ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/competition.move:121:5
+│     │
+│ 112 │ public fun create_competition(
+│     │            ------------------ In this function in world_cup_pool::competition
+│     ·
+│ 121 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test was not expected to error, but it aborted with code 0 originating in the module world_cup_pool::competition rooted here
+│ 
+│ 
+│ stack trace
+│ 	competition_tests::create_competition_encodes_data_and_version(./tests/competition_tests.move:57)
+│ 
+└──────────────────
+
+
+┌── created_competition_is_immutable ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/competition.move:121:5
+│     │
+│ 112 │ public fun create_competition(
+│     │            ------------------ In this function in world_cup_pool::competition
+│     ·
+│ 121 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test was not expected to error, but it aborted with code 0 originating in the module world_cup_pool::competition rooted here
+│ 
+│ 
+│ stack trace
+│ 	competition_tests::created_competition_is_immutable(./tests/competition_tests.move:123)
+│ 
+└──────────────────
+
+Failures in world_cup_pool::pool_tests:
+
+┌── create_pool_yields_bound_cap_in_configuring_state ──────
+│ error[E11001]: test failure
+│    ┌─ ./sources/pool.move:58:5
+│    │
+│ 55 │ public fun create_pool<T>(_competition: &Competition, _ctx: &mut TxContext): PoolCap {
+│    │            ----------- In this function in world_cup_pool::pool
+│    ·
+│ 58 │     abort ENotImplemented
+│    │     ^^^^^^^^^^^^^^^^^^^^^ Test was not expected to error, but it aborted with code 0 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	pool_tests::create_pool_yields_bound_cap_in_configuring_state(./tests/pool_tests.move:42)
+│ 
+└──────────────────
+
+
+┌── pool_references_its_competition ──────
+│ error[E11001]: test failure
+│    ┌─ ./sources/pool.move:58:5
+│    │
+│ 55 │ public fun create_pool<T>(_competition: &Competition, _ctx: &mut TxContext): PoolCap {
+│    │            ----------- In this function in world_cup_pool::pool
+│    ·
+│ 58 │     abort ENotImplemented
+│    │     ^^^^^^^^^^^^^^^^^^^^^ Test was not expected to error, but it aborted with code 0 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	pool_tests::pool_references_its_competition(./tests/pool_tests.move:94)
+│ 
+└──────────────────
+
+Test result: FAILED. Total tests: 4; passed: 0; failed: 4

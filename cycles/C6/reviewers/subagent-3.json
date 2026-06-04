@@ -1,0 +1,32 @@
+{
+  "reviewer": 3,
+  "dimension": "security",
+  "model": "opus",
+  "summary": "PASS (security). Read-only testnet dapp scaffold is clean: no secrets/keys/mnemonics (deployment.json holds only public object IDs, tx digests, and a public deployer address), testnet pinned correctly over HTTPS via a hardcoded fullnode baseUrl plus deployment.network=='testnet', no signing/auto-sign/autoConnect (only useCurrentAccount + useCurrentClient reads), no XSS sinks (no dangerouslySetInnerHTML/innerHTML; React escapes the only chain-derived value, account.address, used solely in a === comparison), and all deps are official @mysten/*/next/react pinned with caret to sane published versions resolved from npmjs with no postinstall scripts. Only minor hardening gaps noted.",
+  "findings": [
+    {
+      "id": "SEC-1",
+      "severity": "low",
+      "file": "frontend/src/lib/dapp-kit.ts",
+      "line": 21,
+      "title": "Fullnode baseUrl hardcoded to testnet but decoupled from deployment.network",
+      "detail": "The DAppKit client is built with `network: deployment.network` while the transport `baseUrl` is the const TESTNET_FULLNODE_URL ('https://fullnode.testnet.sui.io:443'). If deployment.json's `network` were ever changed to e.g. mainnet, the client label would shift but the transport would still point at the testnet fullnode — a silent network/endpoint mismatch. No exploit today (network is pinned 'testnet' and the URL is HTTPS to the canonical Mysten fullnode, not attacker-controllable), but the two sources of truth can drift. Low impact for a read-only demo.",
+      "suggested_fix": "Derive the baseUrl from the network (e.g. a {testnet: '...', mainnet: '...'} map keyed by deployment.network) or assert deployment.network === 'testnet' at module load so the endpoint and the declared network can never diverge."
+    },
+    {
+      "id": "SEC-2",
+      "severity": "low",
+      "file": "frontend/src/lib/sui.ts",
+      "line": 95,
+      "title": "Registration check is exact-string address match on unnormalized on-chain data",
+      "detail": "isRegistered() compares `account.address` against entries of the on-chain `registered` vector via strict `===`. Sui addresses can differ in surface form (case, leading-zero padding) between the wallet-supplied account.address and the gRPC-serialized vector entries; a non-canonical form would yield a false 'not registered' rather than a false-positive grant. This drives only a cosmetic UI label (no funds, no signing, no trust decision is gated on it in this cycle), so impact is low — but it is the kind of address-comparison that becomes a real bug if reused for an authorization gate in C7/C8.",
+      "suggested_fix": "Normalize both sides before comparing (e.g. via @mysten/sui's normalizeSuiAddress) so the membership test is canonical-form-stable, and avoid reusing raw === address comparison for any future trust/authorization decision — prefer the on-chain is_registered<T> view via devInspect as already noted in integration_notes."
+    }
+  ],
+  "cluster_counts": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 2
+  }
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "T-001",
+    "name": "create_competition_encodes_data_and_version",
+    "behavior": "A BookieCap holder calls create_competition with teams, ordered rounds, matches (round/slots/kickoff/weight) and bracket refs; the resulting frozen Competition (read via take_immutable) encodes teams (count + names), ordered rounds (group then knockout flags), each match's round/kickoff/weight/slots, the bracket reference (winner of match 0 -> home slot of match 1), and carries version == package version.",
+    "kind": "unit",
+    "target_file": "sources/competition.move",
+    "test_file": "tests/competition_tests.move",
+    "covers_acceptance": "AC-001"
+  },
+  {
+    "id": "T-002",
+    "name": "created_competition_is_immutable",
+    "behavior": "After a BookieCap holder creates a Competition it is frozen and readable as an immutable object via take_immutable by any address; there is no owned/shared Competition the creator could mutate (frozen-after-creation template).",
+    "kind": "unit",
+    "target_file": "sources/competition.move",
+    "test_file": "tests/competition_tests.move",
+    "covers_acceptance": "AC-001"
+  },
+  {
+    "id": "T-003",
+    "name": "create_pool_yields_bound_cap_in_configuring_state",
+    "behavior": "Anyone calls create_pool<SUI> over a frozen Competition; the returned PoolCap's stored pool_id equals the shared Pool's object id (capability identity), the Pool starts in the Configuring state (state() == state_configuring() and is_configuring() true), its Balance<SUI> pot value is 0, and its version field equals the package version.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/pool_tests.move",
+    "covers_acceptance": "AC-002"
+  },
+  {
+    "id": "T-004",
+    "name": "pool_references_its_competition",
+    "behavior": "A Pool created over a given Competition records that competition's object id in its competition_id field (pool.competition_id() == object::id(competition)).",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/pool_tests.move",
+    "covers_acceptance": "AC-002"
+  }
+]

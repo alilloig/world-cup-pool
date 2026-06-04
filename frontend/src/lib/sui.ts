@@ -1,4 +1,5 @@
 import type { SuiGrpcClient } from '@mysten/sui/grpc';
+import { normalizeSuiAddress } from '@mysten/sui/utils';
 
 import deployment from '@/config/deployment.json';
 
@@ -35,17 +36,67 @@ export interface PoolState {
   potMist: bigint;
 }
 
-/** Raw JSON shape returned by gRPC for the inline Pool fields. */
-interface PoolJson {
-  version: string;
-  total_rounds: string;
-  state: number;
-  current_round: string;
-  entry_fee: string;
-  distribution: string[];
-  registered: string[];
-  participant_count: string;
-  pot: string;
+/**
+ * Result of a pool read. `fetchPoolState` never throws on a missing/odd-shaped
+ * `json` projection — it returns `available: false` so the UI can render an
+ * "unavailable" state instead of crashing.
+ */
+export type PoolStateResult =
+  | { available: true; pool: PoolState }
+  | { available: false; reason: string };
+
+/**
+ * Coerce a value that may be a bare number/string OR a single-field wrapper
+ * (`{ value: ... }`) into a bigint. The gRPC `json` projection is documented to
+ * vary by transport — gRPC may flatten `Balance<T>` / single-field wrappers
+ * while JSON-RPC nests them; the flattening is NOT documented for gRPC — so we
+ * accept either shape and never throw (COR-1 / IDM-1). Defaults to 0n.
+ */
+function asBigInt(v: unknown): bigint {
+  if (typeof v === 'bigint') return v;
+  if (typeof v === 'number' && Number.isFinite(v)) return BigInt(Math.trunc(v));
+  if (typeof v === 'string' && /^-?\d+$/.test(v.trim())) return BigInt(v.trim());
+  if (v && typeof v === 'object') {
+    const wrapped = (v as Record<string, unknown>).value;
+    if (wrapped !== undefined && wrapped !== v) return asBigInt(wrapped);
+  }
+  return 0n;
+}
+
+/**
+ * Coerce a value that may be a bare number/string (or a `{ value: ... }`
+ * wrapper) into a finite number. Defaults to 0.
+ */
+function asNumber(v: unknown): number {
+  const n = Number(asBigInt(v));
+  return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * Coerce a value that may be a bare `"0x.."` string OR an object wrapper
+ * (`{ id: "0x.." }` / `{ value: "0x.." }`) into a plain address string.
+ * Defaults to "".
+ */
+function asAddress(v: unknown): string {
+  if (typeof v === 'string') return v;
+  if (v && typeof v === 'object') {
+    const obj = v as Record<string, unknown>;
+    const inner = obj.id ?? obj.value ?? obj.address;
+    if (typeof inner === 'string') return inner;
+  }
+  return '';
+}
+
+/** Coerce a possibly-missing array of address-ish values into string[]. */
+function asAddressArray(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  return v.map((e) => asAddress(e)).filter((s) => s.length > 0);
+}
+
+/** Coerce a possibly-missing array of number-ish values into number[]. */
+function asNumberArray(v: unknown): number[] {
+  if (!Array.isArray(v)) return [];
+  return v.map((e) => asNumber(e));
 }
 
 /** Format a MIST amount as a human SUI string (e.g. 100000000 -> "0.1"). */
@@ -91,27 +142,43 @@ export function currentRoundStatus(pool: PoolState): RoundStatus | 'CONFIGURING'
   return roundStatus(pool.state, pool.currentRound, pool.currentRound);
 }
 
-/** Whether `who` appears in the on-chain registered-address list. */
+/**
+ * Whether `who` appears in the on-chain registered-address list.
+ *
+ * Sui addresses can differ in surface form (0x-prefix presence, case,
+ * leading-zero padding) between a wallet account and BCS/json output, so both
+ * sides are reduced to the canonical 32-byte / 64-hex-char form before the
+ * membership check (COR-2 / SEC-2). Uses the official `normalizeSuiAddress`
+ * from `@mysten/sui/utils`.
+ */
 export function isRegistered(pool: PoolState, who: string): boolean {
-  return pool.registered.some((addr) => addr === who);
+  const target = normalizeSuiAddress(who);
+  return pool.registered.map((addr) => normalizeSuiAddress(addr)).includes(target);
 }
 
-/** Narrow an unknown gRPC json blob to the inline Pool fields we read. */
-function parsePoolJson(json: Record<string, unknown> | null): PoolState {
-  if (!json) {
-    throw new Error('Pool object returned no JSON content');
+/**
+ * Build a `PoolState` from an unknown gRPC `json` blob, tolerating both the
+ * flattened (gRPC) and nested (JSON-RPC) shapes for every field. Returns a
+ * typed "unavailable" result rather than throwing when `json` is null/missing
+ * or a field is shaped unexpectedly (COR-1 / IDM-1).
+ */
+function parsePoolJson(json: Record<string, unknown> | null | undefined): PoolStateResult {
+  if (!json || typeof json !== 'object') {
+    return { available: false, reason: 'Pool object returned no JSON content' };
   }
-  const j = json as unknown as PoolJson;
   return {
-    version: Number(j.version),
-    totalRounds: Number(j.total_rounds),
-    state: Number(j.state),
-    currentRound: Number(j.current_round),
-    entryFeeMist: BigInt(j.entry_fee),
-    distributionBps: (j.distribution ?? []).map((b) => Number(b)),
-    registered: j.registered ?? [],
-    participantCount: Number(j.participant_count),
-    potMist: BigInt(j.pot),
+    available: true,
+    pool: {
+      version: asNumber(json.version),
+      totalRounds: asNumber(json.total_rounds),
+      state: asNumber(json.state),
+      currentRound: asNumber(json.current_round),
+      entryFeeMist: asBigInt(json.entry_fee),
+      distributionBps: asNumberArray(json.distribution),
+      registered: asAddressArray(json.registered),
+      participantCount: asNumber(json.participant_count),
+      potMist: asBigInt(json.pot),
+    },
   };
 }
 
@@ -120,11 +187,20 @@ function parsePoolJson(json: Record<string, unknown> | null): PoolState {
  * Reads only top-level fields (entry fee, pot, state, current round,
  * participant count, registered list) — table-backed viewer score requires a
  * devInspect call and is deferred to a later cycle (see integration_notes).
+ *
+ * Never throws on a missing/odd `json` projection: a read error or empty blob
+ * surfaces as `available: false` for the caller to render (COR-1 / IDM-1).
  */
-export async function fetchPoolState(client: SuiGrpcClient): Promise<PoolState> {
-  const { object } = await client.core.getObject({
-    objectId: deployment.poolId,
-    include: { json: true },
-  });
+export async function fetchPoolState(client: SuiGrpcClient): Promise<PoolStateResult> {
+  let object: { json?: Record<string, unknown> | null };
+  try {
+    ({ object } = await client.core.getObject({
+      objectId: deployment.poolId,
+      include: { json: true },
+    }));
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'Failed to read pool from chain';
+    return { available: false, reason };
+  }
   return parsePoolJson(object.json);
 }

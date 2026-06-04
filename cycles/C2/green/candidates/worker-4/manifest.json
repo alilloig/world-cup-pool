@@ -1,0 +1,7 @@
+{
+  "worker": 4,
+  "cmd": "sui move test",
+  "result": "22 passed / 0 failed",
+  "warnings": 0,
+  "notes": "C2 implemented in pool.move (config state machine, fee/bps-distribution gating, registration into Balance<T> pot, bet-state-of-record) and betting.move (clock-gated place_bet). Collections: Table<address,bool> participant set + participant_count field; Table<BetKey,u8> for bets where BetKey{who,match_idx} has copy,drop,store. round_status derived from state + current_round (Configuring=>all Locked; ==current_round=>Open; <=>Resolved; >=>Locked). Cap bound by stored ID asserted EWrongCap. set_distribution uses fold! macro for bps sum. Window: now < first_kickoff-60_000 strict, computed as min kickoff over matches in round. Assert order in place_bet: registered -> selection-valid/draw-on-knockout -> already-bet -> round-open -> window (forced by draw_on_knockout vs bet_on_locked_round both on Locked knockout match). move_diagnostics clean on both files."
+}

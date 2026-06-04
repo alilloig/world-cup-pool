@@ -1,0 +1,33 @@
+{
+  "reviewer": 1,
+  "dimension": "correctness",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "C2-RE-COR-1",
+      "severity": "info",
+      "dimension": "correctness",
+      "file": "sources/betting.move",
+      "line": 112,
+      "title": "Additive window check can theoretically overflow for near-u64::MAX timestamps",
+      "detail": "`clock.timestamp_ms() + WINDOW_CLOSE_LEAD_MS < first_kickoff` adds 60_000 to the clock value. If `timestamp_ms()` were within 60_000 of u64::MAX the sum would overflow and abort. This is unreachable for a real on-chain Clock (epoch ms ~1.7e12, vs u64::MAX ~1.8e19), so it is not exploitable; the additive rewrite is the correct fix for the prior subtraction-underflow bug. Noting only for completeness.",
+      "suggestion": "No change needed for v1. If hardening is desired later, `first_kickoff > WINDOW_CLOSE_LEAD_MS && clock.timestamp_ms() < first_kickoff - WINDOW_CLOSE_LEAD_MS` avoids both under- and overflow, but is strictly less readable.",
+      "confidence": 0.9
+    },
+    {
+      "id": "C2-RE-COR-2",
+      "severity": "info",
+      "dimension": "correctness",
+      "file": "sources/betting.move",
+      "line": 118,
+      "title": "earliest_kickoff_in_round returns u64::MAX for an empty round (unreachable in current flow)",
+      "detail": "If `round_idx` matched no match, `earliest` stays at `u64::max_value!()` and the window check `now + 60_000 < max` would pass, admitting a bet. In the current flow this is unreachable: `round_idx` is derived from `competition.match_round(match_idx)`, so the round always contains at least the bet's own match. Flagged as a latent assumption future code touching this helper should preserve.",
+      "suggestion": "Optionally assert the result != u64::max_value!() defensively, or document the precondition that round_idx is always a populated round derived from an existing match.",
+      "confidence": 0.85
+    }
+  ],
+  "summary": "Both prior correctness findings are fully resolved. The config-freeze (set_entry_fee/set_distribution assert participant_count == 0 -> ERegistrationStarted) closes the AC-004 pot-invariant hole: entry_fee can only change while count==0 (pot==0), and register adds exactly entry_fee per +1 count, so pot == entry_fee * participant_count always holds; the zero-fee Configuring-registration path is now covered because register lacks a state guard but the setters freeze the moment count goes nonzero. The window-close check is rewritten additively (now + 60_000 < first_kickoff) - no underflow, and the boundary holds exactly: 939_999 accepts, 940_000 and 940_001 reject for kickoff 1_000_000, matching the three regression tests. Full pass also confirms: state machine (Configuring->Active, round Locked/Open/Resolved derivation correct), one-bet-per-match (BetKey composite, EAlreadyBet), 1X2-vs-knockout (selection <= AWAY then !(knockout && DRAW)), foreign-competition binding (EWrongCompetition), tier bps bounds (1..=MAX_TIERS, sum==10_000 via fold!), exact-fee escrow, and version guarding on every mutator. Validation order in place_bet is sound. Only two info-level latent notes (overflow/empty-round), both unreachable in the current flow. All 25 tests green.",
+  "verdict": "pass",
+  "prior_findings_resolved": true,
+  "timestamp": "2026-06-04T08:37:54Z"
+}

@@ -1,0 +1,191 @@
+[
+  {
+    "id": "T-023",
+    "name": "submit_group_results_resolves_round_and_opens_next",
+    "behavior": "PoolCap holder calls submit_group_results on the open group round (round 0) supplying the per-match outcomes plus an ordered qualified-team seeding list. After the call round 0 status is Resolved, current_round advances to 1, and round 1 status is Open. The submission is rejected for any caller (separate test) but here the matching PoolCap succeeds.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/scoring_tests.move",
+    "covers_acceptance": ["AC-007"]
+  },
+  {
+    "id": "T-024",
+    "name": "group_submission_seeds_first_knockout_round_slots",
+    "behavior": "Submitting group-stage results with an ordered qualified-team seeding list of [teamA, teamB] populates the first knockout round's match slots deterministically: the resulting populated slots for the first knockout match read back (via populated_slot) as exactly the supplied seeding order (home=teamA, away=teamB), confirming the admin-supplied seeding feeds R32 slots.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/scoring_tests.move",
+    "covers_acceptance": ["AC-007"]
+  },
+  {
+    "id": "T-025",
+    "name": "resubmit_resolved_round_rejected",
+    "behavior": "After group results are submitted (round 0 -> Resolved), a second submit_group_results call for round 0 aborts with ERoundResolved (results are write-once per round; no amendment in v1).",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/scoring_tests.move",
+    "covers_acceptance": ["AC-007"]
+  },
+  {
+    "id": "T-026",
+    "name": "submit_results_wrong_cap_rejected",
+    "behavior": "A submit_group_results call presenting a PoolCap that administers a DIFFERENT pool aborts with EWrongCap, so only the matching PoolCap holder can submit results.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/scoring_tests.move",
+    "covers_acceptance": ["AC-007"]
+  },
+  {
+    "id": "T-027",
+    "name": "submit_out_of_order_round_rejected",
+    "behavior": "Attempting to submit knockout (round 1) results before round 0 (the prerequisite group round) has been resolved aborts with ERoundNotOpen, because round 1 is still Locked and only the currently-open round may be resolved.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/scoring_tests.move",
+    "covers_acceptance": ["AC-007"]
+  },
+  {
+    "id": "T-028",
+    "name": "submit_results_wrong_match_count_rejected",
+    "behavior": "submit_group_results supplying a winners vector whose length does not equal the number of matches in the round (one winner for a two-match round) aborts with EBadResults (malformed result set: wrong match count).",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/scoring_tests.move",
+    "covers_acceptance": ["AC-007"]
+  },
+  {
+    "id": "T-029",
+    "name": "submit_results_invalid_winner_rejected",
+    "behavior": "submit_group_results supplying a winner selection value outside the legal set (e.g. 3, larger than SELECTION_AWAY) aborts with EBadResults (malformed result set: invalid winner).",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/scoring_tests.move",
+    "covers_acceptance": ["AC-007"]
+  },
+  {
+    "id": "T-030",
+    "name": "knockout_round_autopopulates_next_slots_from_winners",
+    "behavior": "After the group round is resolved (seeding the first knockout round), submitting that knockout round's match winners auto-populates the NEXT knockout round's match slots deterministically from the submitted winners via the competition's bracket references: the downstream match's slot reads back as the winning team of the source match (winner-of-match-N feeds slot-S-of-match-M), with no admin-supplied seeding.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/scoring_tests.move",
+    "covers_acceptance": ["AC-007"]
+  },
+  {
+    "id": "T-031",
+    "name": "correct_predictions_award_match_weights",
+    "behavior": "A participant who bet correctly on a group match (weight 1) and an R32 match (weight 2) and the Final (weight 13) accrues a total score equal to the sum of those weights (1+2+13=16); score_of returns 16. Confirms each correctly predicted match awards that match's point weight.",
+    "kind": "unit",
+    "target_file": "sources/scoring.move",
+    "test_file": "tests/scoring_tests.move",
+    "covers_acceptance": ["AC-008"]
+  },
+  {
+    "id": "T-032",
+    "name": "incorrect_and_absent_predictions_award_zero",
+    "behavior": "A participant who bet the WRONG outcome on one match and placed NO bet on another accrues zero points for both; their total reflects only the matches they predicted correctly. With a single wrong bet and no correct bets, score_of returns 0.",
+    "kind": "unit",
+    "target_file": "sources/scoring.move",
+    "test_file": "tests/scoring_tests.move",
+    "covers_acceptance": ["AC-008"]
+  },
+  {
+    "id": "T-033",
+    "name": "full_weight_schedule_total_is_sum",
+    "behavior": "Across a competition exercising the full default weight schedule (group=1, R32=2, R16=3, QF=5, SF=8, Final=13), a participant correct on one match per phase accrues a total of 1+2+3+5+8+13 = 32; score_of returns 32, proving total = sum of awarded weights across all resolved matches with the spec's weight defaults.",
+    "kind": "unit",
+    "target_file": "sources/scoring.move",
+    "test_file": "tests/scoring_tests.move",
+    "covers_acceptance": ["AC-008"]
+  },
+  {
+    "id": "T-034",
+    "name": "conclude_requires_all_rounds_resolved",
+    "behavior": "Calling conclude before every round is Resolved (at least one round still Open/Locked) aborts with ENotAllResolved; the pool stays in STATE_ACTIVE and does not transition to STATE_CONCLUDED.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/payout_tests.move",
+    "covers_acceptance": ["AC-009"]
+  },
+  {
+    "id": "T-035",
+    "name": "conclude_after_all_resolved_ranks_by_points",
+    "behavior": "Once every round is Resolved, the PoolCap holder concludes; the pool transitions to STATE_CONCLUDED and final standings rank participants by total points (the higher-scoring participant ranks above the lower). rank_of / standings reflect descending point order.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/payout_tests.move",
+    "covers_acceptance": ["AC-009"]
+  },
+  {
+    "id": "T-036",
+    "name": "tier_allocation_splits_pot_across_configured_tiers",
+    "behavior": "With a pot funded by N participants and a two-tier bps distribution [6000,4000], conclude allocates tier 1 its 6000 bps share and tier 2 its 4000 bps share of the pot; the sum of all per-rank claimable shares is <= pot value (allocation never exceeds the pot). claimable_share for the rank-1 and rank-2 participants matches the computed tier shares.",
+    "kind": "unit",
+    "target_file": "sources/scoring.move",
+    "test_file": "tests/payout_tests.move",
+    "covers_acceptance": ["AC-009"]
+  },
+  {
+    "id": "T-037",
+    "name": "tied_participants_split_tier_share_equally",
+    "behavior": "When two participants are tied within the same tier (equal total points landing both in tier 1's rank band), they split that tier's combined share equally: each tied participant's claimable_share equals the tier's total bps share of the pot divided by the number tied. Confirms equal tie-splitting within a tier.",
+    "kind": "unit",
+    "target_file": "sources/scoring.move",
+    "test_file": "tests/payout_tests.move",
+    "covers_acceptance": ["AC-009"]
+  },
+  {
+    "id": "T-038",
+    "name": "integer_division_dust_stays_in_pot",
+    "behavior": "With a pot value that does not divide evenly across the tier/tie-split shares (rounding leftover), conclude leaves the integer-division dust in the pot's Balance<T>. After all winners claim, the pot's residual value equals the dust (pot_value > 0 by exactly the unallocated remainder); the dust is never burned and remains claimable.",
+    "kind": "unit",
+    "target_file": "sources/scoring.move",
+    "test_file": "tests/payout_tests.move",
+    "covers_acceptance": ["AC-009"]
+  },
+  {
+    "id": "T-039",
+    "name": "funded_rank_participant_claims_share_once",
+    "behavior": "After conclusion, a participant whose final rank lands in a funded tier calls claim and receives their computed share as a Coin<T> into their wallet; the returned/transferred coin value equals their claimable_share and the pot Balance decreases by exactly that amount.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/payout_tests.move",
+    "covers_acceptance": ["AC-010"]
+  },
+  {
+    "id": "T-040",
+    "name": "double_claim_rejected",
+    "behavior": "A second claim call by a participant who has already claimed aborts with EAlreadyClaimed; a funded participant can pull their share exactly once.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/payout_tests.move",
+    "covers_acceptance": ["AC-010"]
+  },
+  {
+    "id": "T-041",
+    "name": "non_winner_claim_rejected",
+    "behavior": "A claim by a registered participant whose final rank falls outside the funded tiers (zero claimable share) aborts with ENothingToClaim; non-winning participants cannot claim.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/payout_tests.move",
+    "covers_acceptance": ["AC-010"]
+  },
+  {
+    "id": "T-042",
+    "name": "claim_before_conclusion_rejected",
+    "behavior": "A claim call before the competition is concluded (pool still STATE_ACTIVE) aborts with ENotConcluded; no funds leave the pot prior to conclusion.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/payout_tests.move",
+    "covers_acceptance": ["AC-010"]
+  },
+  {
+    "id": "T-043",
+    "name": "unclaimed_shares_stay_claimable",
+    "behavior": "After conclusion, if one funded winner claims and another funded winner does not, the unclaimed winner's share (plus rounding dust) remains in the pot and stays claimable indefinitely: the unclaimed winner can still claim later and receives their full share, and nothing forces a sweep of the residual pot.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/payout_tests.move",
+    "covers_acceptance": ["AC-010"]
+  }
+]

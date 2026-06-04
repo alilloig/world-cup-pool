@@ -1,0 +1,39 @@
+{
+  "reviewer": 2,
+  "dimension": "simplicity",
+  "findings": [
+    {
+      "severity": "low",
+      "title": "freeze_for_testing duplicates create_competition's body verbatim",
+      "file": "sources/competition.move",
+      "line": 195,
+      "description": "freeze_for_testing (lines 195-210) re-assembles and freezes a Competition with the exact same field initialization as create_competition (lines 114-122). The only difference is the absence of the &BookieCap param. This is copy-paste of the struct construction + freeze. If a field is added later (e.g. an events flag or extra metadata), both copies must be edited in lockstep, and a drift will silently produce test fixtures that don't match production objects.",
+      "recommendation": "Extract a single private `fun build(teams, rounds, matches, bracket, ctx): Competition` that both create_competition and freeze_for_testing call, each then doing its own freeze. Or have freeze_for_testing construct via the same internal builder. Keeps the construction logic single-sourced."
+    },
+    {
+      "severity": "low",
+      "title": "state_active / state_concluded sentinels are dead code in C1",
+      "file": "sources/pool.move",
+      "line": 75,
+      "description": "STATE_ACTIVE / STATE_CONCLUDED constants and their public accessors state_active() (line 75) and state_concluded() (line 80) are defined but never read or asserted anywhere in C1. The C1 scope is only the Configuring state (AC-002 / T-003). No #[allow(unused_const)] guards them the way EWrongCap is guarded in world_cup_pool.move, so they pass only because public functions reference them. This is mild forward-scaffolding for the C2 state machine.",
+      "recommendation": "Acceptable as deliberate scaffold for C2, but consider deferring STATE_ACTIVE/STATE_CONCLUDED and their accessors to the cycle that first transitions into them, so C1 ships only what AC-002 needs. If kept, a one-line comment 'used by C2 state machine' mirrors the EWrongCap convention and signals intent to the next reader."
+    },
+    {
+      "severity": "info",
+      "title": "Pool state modeled as raw u8 + sentinel accessors rather than an enum",
+      "file": "sources/pool.move",
+      "line": 18,
+      "description": "The lifecycle is a u8 (STATE_CONFIGURING=0/ACTIVE=1/CONCLUDED=2) exposed through state(), state_configuring(), etc. Move 2024 supports enums, which would make illegal states unrepresentable and remove the need for sentinel-returning accessors. For a 3-state machine the u8 approach is the simpler, lighter choice today (enums add pattern-match boilerplate and the tests assert on integer sentinels), so this is an observation, not a defect. Flagging only so the C2 author consciously decides before the state set grows.",
+      "recommendation": "No change required for C1. Revisit when C2 adds transitions: if the state set stays at 3 the u8 is fine; if guard logic multiplies, a public enum Status { Configuring, Active, Concluded } removes the sentinel-accessor surface entirely."
+    },
+    {
+      "severity": "info",
+      "title": "vector collection choice for Competition data is the right lightweight fit",
+      "file": "sources/competition.move",
+      "line": 56,
+      "description": "Competition stores teams/rounds/matches/bracket as plain vectors. For the 48-team FIFA format these are small, fixed-size, write-once-then-frozen sequences accessed by index, and the object is immutable after creation so there is no per-mutation rewrite cost and no unbounded growth. This is the lightest collection that works and correctly avoids reaching for Table/dynamic fields (which the spec reserves for the per-participant, unbounded, concurrently-written pool state in C2). No premature abstraction here.",
+      "recommendation": "None. Keep vectors for the frozen template; reserve Table/dynamic fields for the Pool's participant/bet state in C2 as the spec plans."
+    }
+  ],
+  "summary": "C1 is a clean, appropriately-minimal scaffold with very few simplicity concerns. The object/ownership topology is the lightest that works (frozen immutable Competition, shared Pool, owned PoolCap bound by stored ID) and matches the ownership decision matrix in the bundled Sui docs. Collection choices are correct: plain vectors for the small, write-once, frozen Competition template, with the heavyweight Table/dynamic-field machinery correctly deferred to C2 where unbounded concurrent per-participant state actually lives, so there is no premature abstraction or over-generalization. The only real finding is a low-severity copy-paste duplication between create_competition and freeze_for_testing that should be single-sourced. The STATE_ACTIVE/STATE_CONCLUDED sentinels are mild forward-scaffolding for C2 and could be deferred, and the u8-vs-enum state representation is fine at three states. Magic numbers are properly named constants (VERSION, NO_TEAM, the STATE_* set); no hardcoded paths. A new reader can readily understand each module's single responsibility from its doc comment. Net: ship it; address the duplication when convenient."
+}

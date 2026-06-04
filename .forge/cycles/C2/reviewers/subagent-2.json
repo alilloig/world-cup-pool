@@ -1,0 +1,77 @@
+{
+  "reviewer": 2,
+  "dimension": "simplicity",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "SIMP-C2-001",
+      "severity": "low",
+      "dimension": "simplicity",
+      "file": "sources/pool.move",
+      "line": "82-84",
+      "title": "participant_count duplicates participants Table length (redundant derived state)",
+      "detail": "Pool carries both `participants: Table<address, bool>` (line 82) and `participant_count: u64` (line 84), and register() maintains both in lockstep (line 292-293). sui::table exposes `public fun length(...)` (confirmed in framework table.move:80), so participant_count is fully derivable as `pool.participants.length()`. Keeping both is redundant state that must be kept consistent by hand: every future mutation of the set (e.g. a hypothetical unregister, or C3 conclude logic) has to remember to bump the counter, and a missed update silently breaks AC-004's invariant (pot == fee x count). The membership Table is the single source of truth; the counter is an opportunity for drift.",
+      "suggestion": "Drop the `participant_count` field and have `participant_count()` return `p.participants.length()`. The accessor signature and the tests (pool_tests.move:355,398) are unaffected since they only read through the accessor. This removes a field, two lines in register(), and a class of consistency bug.",
+      "confidence": 0.85
+    },
+    {
+      "id": "SIMP-C2-002",
+      "severity": "low",
+      "dimension": "simplicity",
+      "file": "sources/pool.move",
+      "line": "275-279",
+      "title": "activate() takes a &Clock it never reads",
+      "detail": "`activate<T>(pool, cap, _clock: &Clock)` binds the clock to `_clock` and never uses it; the body only flips state and resets current_round to 0. The window gate that actually needs the clock lives entirely in betting::place_bet (betting.move:104). Threading an unused &Clock through activate locks every caller (and the C2/C3 tests, plus the future frontend PTB) into acquiring and passing 0x6 for no behavioural reason. The doc-comment even says \"open round 1's betting window\" but no window math happens here. This is premature parameterisation against an AC-006 requirement that is enforced elsewhere.",
+      "suggestion": "Remove the `_clock: &Clock` parameter from activate(). If a future cycle genuinely needs activation-time timestamping, add it then. Tests would simplify (the `clock::create_for_testing` dance in set_fee_after_activation_rejected etc. is only there to feed this unused param).",
+      "confidence": 0.7
+    },
+    {
+      "id": "SIMP-C2-003",
+      "severity": "low",
+      "dimension": "simplicity",
+      "file": "sources/betting.move",
+      "line": "127-134",
+      "title": "has_bet/bet_selection duplicated across the pool and betting surfaces",
+      "detail": "pool.move already exposes public `has_bet` (pool.move:312) and `bet_selection` (pool.move:317). betting.move re-exposes byte-identical pass-through wrappers `has_bet` (line 127) and `bet_selection` (line 132) that just call `pool.has_bet(...)` / `pool.bet_selection(...)`. The C2 tests read these through the pool surface only (betting_tests.move:139-140 call `pool::has_bet` / `pool::bet_selection`), so the betting copies have zero call sites. Two public functions for the same query on two modules is surface duplication that a reader has to reconcile (\"which one is canonical?\") and that the frontend will have to pick between.",
+      "suggestion": "Delete the duplicated `betting::has_bet` and `betting::bet_selection`; the pool accessors are the single home for bet-state reads (consistent with the spec's \"bet state lives in the Pool\" rationale at pool.move:300-301). If a betting-module read API is desired for ergonomics, keep it but then drop the pool-level publics — don't ship both.",
+      "confidence": 0.8
+    },
+    {
+      "id": "SIMP-C2-004",
+      "severity": "info",
+      "dimension": "simplicity",
+      "file": "sources/pool.move",
+      "line": "135-142, 189-191, 306-309",
+      "title": "Several public accessors/sentinels are dead in C2 (state_active, state_concluded, round_resolved, current_round)",
+      "detail": "Grep across sources/ and tests/ shows no call sites for `state_active` (135), `state_concluded` (140), `round_resolved` (189), or the public `current_round` (307) — current_round is read only internally by round_status. STATE_ACTIVE/STATE_CONCLUDED transitions and the Resolved round status are C3 concerns (conclude/result-submission), so these are forward-looking rather than wrong, but as shipped in C2 they are unexercised public surface. Per the simplicity lens (\"locked-in details the criteria do not require\"), C2's ACs (003-006) need only Configuring->Active and Locked->Open; the Concluded/Resolved sentinels and the active-state accessor are speculative until C3 actually uses them.",
+      "suggestion": "Acceptable to keep if C3 lands immediately after, since they are cheap constant-returning fns and document the state machine. If a tighter surface is preferred, defer state_active/state_concluded/round_resolved and the public current_round to the cycle that first consumes them. No action required for correctness; flagging as premature public surface.",
+      "confidence": 0.6
+    },
+    {
+      "id": "SIMP-C2-005",
+      "severity": "info",
+      "dimension": "simplicity",
+      "file": "sources/betting.move",
+      "line": "40, 63-66",
+      "title": "EInvalidSelection guard and window_close_lead_ms accessor are unexercised in C2",
+      "detail": "The `selection <= SELECTION_AWAY` guard with `EInvalidSelection` (betting.move:90, const at line 40) has no negative test in betting_tests.move — every test passes a valid 0/1/2 selection, so the out-of-range reject path is dead with respect to the C2 suite. AC-005 enumerates the rejections it requires (unregistered, double-bet, draw-on-knockout, out-of-window) and an out-of-range u8 is not among them, so this guard is defensive code beyond the criteria. Separately, `window_close_lead_ms()` (line 64) has no call site in sources/ or tests/ (the lead is read as the WINDOW_CLOSE_LEAD_MS constant directly at line 103); it is a forward-looking frontend accessor only.",
+      "detail_note": "Not arguing the guard is harmful — it is cheap and arguably good hygiene — only that it and the accessor are surface the C2 ACs do not demand and the C2 tests do not cover.",
+      "suggestion": "Either add a one-line `#[expected_failure(abort_code = betting::EInvalidSelection)]` test so the guard is covered, or accept it as intentional defensive validation and leave a note. Leave window_close_lead_ms() if the frontend will read it in C7; otherwise it is dead.",
+      "confidence": 0.55
+    },
+    {
+      "id": "SIMP-C2-006",
+      "severity": "info",
+      "dimension": "simplicity",
+      "file": "sources/pool.move",
+      "line": "82",
+      "title": "participants modeled as Table<address, bool> where the value is always true (a set with a wasted payload)",
+      "detail": "`participants: Table<address, bool>` is used purely as a membership set: register() inserts `true` (line 292) and the only reads are `.contains(...)` (lines 222, 290). The `bool` payload is always `true` and never inspected, so it conveys nothing — `Table<address, bool>` over-expresses the intent. The spec (lines 153-155) describes participants as a set and even mentions a bounded registered-address vector for iteration; a `bool`-valued Table communicates \"address -> flag\" rather than \"set of addresses\". This is a minor modelling smell, not a bug: Table is still a defensible O(1) keyed-membership choice for an unbounded participant set (consistent with the spec's contention rationale).",
+      "suggestion": "Prefer a unit/empty-value to signal set semantics (e.g. store `()` so the value carries no false information), or if C3's conclude/finalize needs ordered iteration, replace the count+Table pair with the registered-address vector the spec already calls for and derive membership/length from it. Lowest-churn fix: keep Table but document that the value is a presence marker. No correctness impact.",
+      "confidence": 0.5
+    }
+  ],
+  "summary": "C2's pool.move and betting.move are clean and readable, and the object/collection choices (shared Pool, Balance<T> pot, Table-keyed bets/participants, derived round_status from state+current_round) align with the spec's documented rationale. The simplicity findings are all low/info: (1) participant_count duplicates the Table's length() and risks drift; (2) activate() threads an unused &Clock; (3) has_bet/bet_selection are duplicated across the pool and betting surfaces; (4-6) several public sentinels/accessors and the EInvalidSelection guard are forward-looking-but-unexercised in C2, and participants is a Table<address,bool> used purely as a set. None block the cycle or impede C3. The derived round-status model is judged simpler than per-round status storage, not trickier.",
+  "verdict": "pass",
+  "timestamp": "2026-06-04T08:28:55Z"
+}

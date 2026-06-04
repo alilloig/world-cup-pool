@@ -1,0 +1,31 @@
+{
+  "reviewer": 1,
+  "dimension": "correctness",
+  "findings": [
+    {
+      "severity": "low",
+      "title": "BracketRef.to_slot doc says \"0=home,1=away\" but slot fields hold team indices, not 0/1",
+      "file": "sources/competition.move",
+      "line": 51,
+      "description": "Match.home_slot/away_slot are documented and used as indices into the teams vector (e.g. new_match(0, 0, 1, ...) puts team 0 in home, team 1 in away), and NO_TEAM marks an unpopulated slot. But BracketRef.to_slot is documented as \"0 = home, 1 = away\" — a positional selector, a different encoding than the team-index meaning the slot fields otherwise carry. The two readings only coincide accidentally. C3 must read to_slot positionally (which of the two slots to overwrite) while everywhere else slot values are team indices. The dual meaning is a latent foot-gun for the C3 auto-population logic that consumes these refs.",
+      "recommendation": "Clarify in a doc comment (or rename to_slot -> to_position) that BracketRef.to_slot is a positional selector (0=home_slot field, 1=away_slot field), distinct from the team-index values stored in those fields. No code change required for C1; just remove the ambiguity before C3 builds on it."
+    },
+    {
+      "severity": "info",
+      "title": "create_competition performs no in-bounds validation of round/match/bracket indices",
+      "file": "sources/competition.move",
+      "line": 106,
+      "description": "create_competition stores teams/rounds/matches/bracket verbatim with no assertion that Match.round < rounds.length(), that home/away team slots are < teams.length() (or NO_TEAM), or that BracketRef.from_match/to_match are valid match indices and to_slot in {0,1}. A BookieCap holder could freeze a structurally inconsistent (immutable, hence permanently broken) template. This is acceptable for the C1 scaffold AC-001 (which only requires the data to be encoded and frozen), but because the object is frozen it can never be repaired, so a malformed template is unrecoverable.",
+      "recommendation": "Out of C1 scope, but before C3 (or in C5 seeding) add validation asserts in create_competition so a frozen template cannot encode out-of-range references. Flagging now because freeze-after-creation makes the cost of a bad template permanent."
+    },
+    {
+      "severity": "info",
+      "title": "Pool state machine has no Resolved/per-round status; STATE_ACTIVE collapses all betting rounds",
+      "file": "sources/pool.move",
+      "line": 18,
+      "description": "The spec's round state machine is Locked -> Open -> Resolved per round, with round-1 activation locking config. The Pool here models only a pool-wide u8 state (Configuring/Active/Concluded) and the Competition has no per-round status field. This is correct and sufficient for the C1 scaffold (AC-002 only requires the initial Configuring state), and per-round status is a C2 concern. No defect — noting that C2 will need to introduce the per-round Locked/Open/Resolved tracking somewhere (likely a parallel vector<u8> on the Pool), which the current scaffold leaves room for.",
+      "recommendation": "No action for C1. C2 should add per-round status tracking; the current minimal state field does not block that."
+    }
+  ],
+  "summary": "C1 is a correct, faithful scaffold. All three in-scope ACs are implemented as specified and the four tests pass (verified: sui move test -> 4/4 PASS). AC-001: Competition encodes teams, ordered rounds (with knockout flag), matches (round/slots/kickoff/weight) and bracket references, and is frozen via transfer::freeze_object. AC-002: PoolCap.pool_id is captured via pool_uid.to_inner() BEFORE the UID is consumed into the Pool, so capability identity (cap_pool_id == object::id(pool)) is guaranteed and asserted by a non-trivial test; the pool starts in STATE_CONFIGURING, the pot is a real balance::zero<T>(), competition_id is object::id(competition), and version is stamped. AC-011-scaffold: version fields present on both structs, package builds. The OTW (WORLD_CUP_POOL) is correctly drop-only/no-fields/no-generics/module-named and consumed by-value in init; init_for_testing is properly #[test_only]. Tests assert real values (team names, slot indices, bracket tuple, cap-id cross-check at creation and post-share, zero pot, version), not trivial truisms. No critical or high correctness defects. The only findings are a low-severity ambiguity in BracketRef.to_slot's encoding (team-index vs positional) and two info notes about deferred validation/state-machine work that C1 legitimately leaves to C3/C2. Cycle passes the correctness lens with zero critical findings."
+}

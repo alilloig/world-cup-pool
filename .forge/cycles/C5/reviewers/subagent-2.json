@@ -1,0 +1,34 @@
+{
+  "reviewer": "security",
+  "cycle": "C5",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "C5-SEC-01",
+      "severity": "low",
+      "file": "scripts/seed-fifa2026.sh",
+      "line": 47,
+      "title": "Distribution-sum invariant (10000 bps) not asserted in the seed script",
+      "detail": "DIST_BPS=(5000 3000 2000) sums to exactly 10000 for the shipped values, and set_distribution likely enforces TOTAL_BPS on-chain, so the live deploy is correct. But the script never re-checks the sum before calling set_distribution. If ENTRY_FEE/DIST_BPS are overridden (DIST_BPS is a top-of-file array; an operator editing it for a new pool could fat-finger it), a wrong sum either aborts late (best case) or, if the on-chain guard were ever relaxed, mis-allocates the pot. Pool-config correctness is a stated security property here.",
+      "suggested_fix": "Before building dist_vec, compute the sum of DIST_BPS and `die` if it != 10000 (and assert each tier > 0). Fail fast in bash so a misconfigured distribution never reaches the chain."
+    },
+    {
+      "id": "C5-SEC-02",
+      "severity": "info",
+      "file": "scripts/testnet-publish.sh",
+      "line": 92,
+      "title": "publish/seed stderr+raw effects written to non-gitignored cycles/C5 (no secrets today, but no guard)",
+      "detail": "The scripts write raw tx effects (publish.raw.json), per-step JSON, and *.err logs into cycles/C5/ and .forge/cycles/C5/green/. I scanned all of them: they contain only public data (object IDs, digests, the deployer's PUBLIC address, build warnings) — no private keys, mnemonics, or keystore material, so there is no leak. However, there is no .gitignore for these artifacts and no scrubbing step, so the safety relies entirely on `sui client --json` never emitting secrets. That holds for current CLI behavior but is an implicit assumption.",
+      "suggested_fix": "Add cycles/*/*.raw.json and cycles/*/*.err (and .forge/cycles/**/green/) to .gitignore so future runs cannot accidentally commit verbose tooling output; optionally redact before persisting. No action needed on the current artifacts."
+    },
+    {
+      "id": "C5-SEC-03",
+      "severity": "info",
+      "file": "scripts/seed-fifa2026.sh",
+      "line": 228,
+      "title": "PTB built by appending packageId into a --move-call string array (no eval; injection surface is operator-controlled only)",
+      "detail": "ARGS is assembled with $PKG / $BOOKIE_CAP / $COMP / $POOL_CAP interpolated into --move-call target strings and @-arg literals, then passed as a properly-quoted \"${ARGS[@]}\" array to `sui client ptb`. There is no `eval` and no `sh -c`, so this is argv-safe, not shell-injectable. The only injection vector would be a malicious PACKAGE_ID/BOOKIE_CAP env override, and those are validated to start with 0x (lines 90-91) and are operator-supplied, not attacker-influenced. Noting it only because PTB-string construction is the place an injection bug would live if the validation were ever loosened.",
+      "suggested_fix": "Keep the 0x-prefix guards; consider also asserting full 0x+64-hex shape on PKG/BOOKIE_CAP/REUSE_PACKAGE_ID so a malformed override fails before any on-chain call. No change required for the shipped deploy."
+    }
+  ]
+}

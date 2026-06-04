@@ -1,0 +1,55 @@
+{
+  "reviewer": 4,
+  "dimension": "sui-move-idioms",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "IDIOM-001",
+      "severity": "resolved",
+      "dimension": "sui-move-idioms",
+      "file": "sources/pool.move",
+      "line": 324,
+      "title": "PRIOR-RESOLVED: record_bet is now public(package)",
+      "detail": "Prior MEDIUM flagged `record_bet` as `public` despite being an unvalidated intra-package helper that writes directly into `pool.bets` without checking registration/window/selection (those checks live in `betting::place_bet`). Current code declares `public(package) fun record_bet<T>(...)` (pool.move:324). This correctly restricts the unguarded mutator to same-package callers (only `betting::place_bet` at betting.move:114 calls it), matching the Move 2024 visibility idiom for intra-package helpers and removing the cross-package foot-gun.",
+      "suggestion": "No change needed; resolved.",
+      "confidence": "high"
+    },
+    {
+      "id": "IDIOM-002",
+      "severity": "resolved",
+      "dimension": "sui-move-idioms",
+      "file": "sources/pool.move",
+      "line": 253,
+      "title": "PRIOR-RESOLVED: version guard added to all 5 &mut Pool mutators via assert_version helper",
+      "detail": "Prior MEDIUM flagged the 5 new `&mut Pool` mutators lacking the version-field guard. Current code adds `fun assert_version<T>(pool: &Pool<T>) { assert!(pool.version == world_cup_pool::version(), EWrongVersion); }` (pool.move:253-255) and calls it as the FIRST statement of all five mutators: set_entry_fee (266), set_distribution (278), activate (296), register (308), record_bet (325). This matches the canonical Sui upgrade idiom documented in the bundled move-book (`book/guides/upgradeability-practices.md:91`: `assert!(state.version == VERSION, EVersionMismatch)`). The helper centralizes the check (DRY) and is invoked on every shared-object write path, so a post-upgrade caller can never drive an old-schema pool through new logic. EWrongVersion is a named error constant (pool.move:60), not a magic number.",
+      "suggestion": "No change needed; resolved.",
+      "confidence": "high"
+    },
+    {
+      "id": "IDIOM-003",
+      "severity": "resolved",
+      "dimension": "sui-move-idioms",
+      "file": "sources/pool.move",
+      "line": 316,
+      "title": "PRIOR-RESOLVED: coin::into_balance now uses method-call form",
+      "detail": "Prior LOW flagged the free-function `coin::into_balance(payment)`. Current code uses `pool.pot.join(payment.into_balance())` (pool.move:316) — method-call syntax on both the Coin->Balance conversion and the Balance join, the idiomatic Move 2024 form. A grep across sources/ confirms no remaining `coin::into_balance` / `vector::push_back` / `balance::join` free-function calls.",
+      "suggestion": "No change needed; resolved.",
+      "confidence": "high"
+    },
+    {
+      "id": "IDIOM-004",
+      "severity": "low",
+      "dimension": "sui-move-idioms",
+      "file": "sources/betting.move",
+      "line": 118,
+      "title": "earliest_kickoff_in_round uses a hand-written while loop",
+      "detail": "`earliest_kickoff_in_round` (betting.move:118-132) computes a min-kickoff with an index-based `while` loop and a manual `earliest` accumulator seeded from `std::u64::max_value!()`. Move 2024 generally prefers `fold!`/`do!` macros over hand-written loops. However, this loop does not iterate a Move vector directly — the match data lives behind `Competition` accessor functions (`match_count`, `match_round(i)`, `match_kickoff_ms(i)`) with a filter on `match_round(i) == round_idx`, so there is no in-scope `vector<Match>` to fold over and a macro rewrite would not be a clean structural fit. The current form is correct (the additive window comparison at line 112 also correctly avoids u64 underflow). Noting only as a stylistic observation, not a defect; a future Competition accessor returning the matches vector would enable a `fold!`.",
+      "suggestion": "Optional: if a `competition.matches_in_round(round_idx)` (kickoffs) accessor is later added, replace the loop with a fold over that vector. Otherwise leave as-is.",
+      "confidence": "medium"
+    }
+  ],
+  "summary": "Re-review of the post-remediation pool.move + betting.move. All three prior idiom findings are confirmed resolved: record_bet is now public(package) (IDIOM-001), all five &mut Pool mutators call a new assert_version helper that matches the canonical move-book upgrade idiom assert!(version == VERSION, EWrongVersion) (IDIOM-002), and coin::into_balance is now the method form payment.into_balance() (IDIOM-003). The new code introduced no idiom regressions: the EWrongCompetition guard (betting.move:90) using object::id(competition) == pool.competition_id() is the correct framework form; assert_version is a clean DRY helper; the assert_configuring helper bundles the cap/state checks idiomatically. Full idioms pass clean: module x::y; file form throughout, method-call syntax (.value()/.into_balance()/.join()/.contains()/.add()/.borrow()/.fold!()), Table used for the unbounded participants and bets collections (correct over VecMap), phantom T on Pool/BetKey carries the coin brand at zero cost, struct abilities minimal (Pool is key-only so it cannot be wrapped/transferred away from shared; caps are key+store; OTW is drop-only), named error constants everywhere, set_distribution uses fold! for the bps sum. move_diagnostics clean on both files. 25/25 tests pass. Only a single LOW stylistic note (IDIOM-004) on a non-foldable while loop, which is correct as written.",
+  "verdict": "pass",
+  "prior_findings_resolved": true,
+  "timestamp": "2026-06-04T08:38:45Z"
+}

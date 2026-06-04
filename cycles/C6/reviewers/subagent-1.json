@@ -1,0 +1,36 @@
+{
+  "reviewer": 1,
+  "dimension": "correctness",
+  "model": "opus",
+  "summary": "The on-chain read path is substantially correct: field names match sources/pool.move exactly, MIST->SUI conversion is integer-based (no float bug), round-status derivation mirrors the Move logic precisely, getObject usage matches the SDK 2.0 core API shape, and loading/error/disconnected/Configuring states are all wired without unhandled rejections. Two correctness risks remain: the Balance<T> `pot` parse assumes the gRPC json projection flattens it to a plain string (doc-confirmed only for the JSON-RPC content.fields path, not explicitly for gRPC json), and the viewer-registration membership check does a raw `===` with no address normalization. Neither manifests in the current Configuring/empty-pool state but both can ship wrong values once the pool funds and registers participants.",
+  "findings": [
+    {
+      "id": "COR-1",
+      "severity": "medium",
+      "file": "frontend/src/lib/sui.ts",
+      "line": 114,
+      "title": "Balance<T> pot parse assumes flat string, unverified for gRPC json projection",
+      "detail": "`potMist: BigInt(j.pot)` and the `PoolJson.pot: string` typing assume the gRPC `include:{json:true}` projection flattens `pot: Balance<T> { value: u64 }` to a bare string `\"<value>\"`. The sui-balance-json-parsing skill confirms this flattening for the JSON-RPC `content.fields` path, but the SDK core docs (clients/core.mdx:138-143) explicitly warn the json field structure 'might vary between API implementations' and only document UID flattening for gRPC, not single-field wrapper structs like Balance. If gRPC instead emits `pot: { value: \"...\" }`, `BigInt(j.pot)` throws (object coercion) and the whole view falls into the error state, OR if it emits a number it loses u64 precision. The pot is currently 0 (Configuring), so this is latent — it would only surface once the pool funds. This is the single highest-risk parse and has no fallback. Same latent concern applies to all u64 string fields (version/total_rounds/entry_fee/participant_count), but those are standard inline u64s and far less likely to vary.",
+      "suggested_fix": "Verify the actual gRPC json shape against the deployed testnet pool (e.g. log `object.json` once), or parse defensively: `const raw = (j.pot as any); const potStr = typeof raw === 'object' && raw ? raw.value : raw; potMist: BigInt(potStr)`. Best: switch the read to `include:{content:true}` + a generated/BCS parser for transport-stable results (core.mdx recommends this for consistent data)."
+    },
+    {
+      "id": "COR-2",
+      "severity": "medium",
+      "file": "frontend/src/lib/sui.ts",
+      "line": 96,
+      "title": "Registration membership check has no address normalization",
+      "detail": "`isRegistered` compares `account.address` against on-chain `registered: vector<address>` entries with raw `addr === who`. The gRPC json projection emits addresses as canonical 64-hex 0x-prefixed strings, and dapp-kit's `useCurrentAccount().address` is also normalized, so in the common case they match. But the comparison is brittle: if either side ever differs in leading-zero padding (an address with high-order zero bytes), 0x-prefix presence, or hex case, the check silently returns false and a registered viewer is shown as 'not registered' (wrong value in a common path once the pool has participants). The integration_notes also state this vector-membership check is a scaffold approximation of the on-chain `is_registered<T>` view. Currently `registered` is empty (Configuring), so it correctly returns false today regardless.",
+      "suggested_fix": "Normalize both sides before comparing, e.g. import `normalizeSuiAddress` from `@mysten/sui/utils` and compare `normalizeSuiAddress(addr) === normalizeSuiAddress(who)`. This makes the check robust to padding/prefix/case differences between wallet-supplied and on-chain addresses."
+    },
+    {
+      "id": "COR-3",
+      "severity": "low",
+      "file": "frontend/src/components/PoolView.tsx",
+      "line": 66,
+      "title": "Score intentionally omitted but no placeholder rendered to the user",
+      "detail": "Viewer score is correctly deferred (table-backed `scores: Table<address,u64>` needs a devInspect read, per spec and integration_notes — NOT a defect). The code comment at line 101-102 documents this, but the rendered UI shows only registration status with no visible score placeholder/'unknown' indicator. This avoids the 'score shown as 0 when actually unknown' trap (good — it shows nothing rather than a wrong 0), so it is correct-by-omission. Noting only for completeness: a user sees no score field at all, which matches the deferral but could read as an incomplete view rather than an intentional placeholder.",
+      "suggested_fix": "Optional: render an explicit 'Score: pending (loaded in a later release)' placeholder so the omission is clearly intentional. No correctness change required; current behavior does not ship a wrong value."
+    }
+  ],
+  "cluster_counts": { "critical": 0, "high": 0, "medium": 2, "low": 1 }
+}

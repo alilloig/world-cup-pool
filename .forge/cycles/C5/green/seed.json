@@ -1,0 +1,45 @@
+{
+  "network": "testnet",
+  "packageId": "0x4524ba294efec1f9be04a49f6b5452e999e01ce3340c9830da85809c7c09483a",
+  "poolId": "0x52ee10fdb3250f7921c91030bd9c8615c45636b4d0c9b78f1d1213f039cc7ea5",
+  "competitionId": "0xb28da71f452dd73b9bbb2799cef050800dda93574ab806bc133e3ab31d841b08",
+  "bookieCap": "0x0b0dccde717584a7d3be491a51739dea552049d03ab965fc670bf06589bf1758",
+  "poolCap": "0x4263d9aeb8cbd1d4419e51373fae69725ded23096f578e7defba0985c0c97858",
+  "upgradeCap": {
+    "id": "0x75cb44f5933527e8e5e201bdea0bd38b3c95ca34848291b38be06215585b236b",
+    "custody": "0xfa48ce61314393474915fa05cb757810a6b8aab1c3c11b4b1d265b4cdccd9bed (publisher / deployer address)"
+  },
+  "pool": {
+    "id": "0x52ee10fdb3250f7921c91030bd9c8615c45636b4d0c9b78f1d1213f039cc7ea5",
+    "coinType": "0x2::sui::SUI",
+    "entryFeeMist": "100000000",
+    "distributionBps": [
+      5000,
+      3000,
+      2000
+    ]
+  },
+  "competition": {
+    "id": "0xb28da71f452dd73b9bbb2799cef050800dda93574ab806bc133e3ab31d841b08",
+    "format": "FIFA-2026",
+    "teams": 48,
+    "groups": 12,
+    "rounds": [
+      "Group",
+      "R32",
+      "R16",
+      "QF",
+      "SF",
+      "Final"
+    ],
+    "matches": 103,
+    "thirdPlace": false
+  },
+  "publishTxDigest": "3HUPBUJJvTqTiBnif6mqXRY3CFHNgNfJSFZKGpbKqGaS",
+  "seedTxDigests": [
+    "Cdsz7TK8ofrxrF9RDjg7rMmbLkJsVaFAQ7hbD9ty5pdu",
+    "8gF664rsJvVTcTsEZqnCP7BfWC7RfM5NNNwJxBjv6LRZ",
+    "G2jad2n4ABoPoZx1RZ2CpK2bxintTQbZsNJRsKTDfPUd"
+  ],
+  "deployedAtMs": 1780568617000
+}

@@ -1,0 +1,25 @@
+{
+  "cycle": "C1",
+  "status": "pass",
+  "completed_at": "2026-06-04T07:51:30Z",
+  "acceptance": ["AC-001", "AC-002", "AC-011"],
+  "tests": { "total": 4, "passed": 4, "failed": 0, "command": "sui move test" },
+  "build": { "command": "sui move build", "result": "clean", "errors": 0, "warnings": 0 },
+  "green": { "selected_candidate": "worker-4", "strategy": "best-of-N (N=4)" },
+  "review": {
+    "review_md": "cycles/C1/review.md",
+    "critical": 0, "high": 0, "medium": 0, "low": 5, "info": 7,
+    "total_clusters": 12, "verdict": "pass",
+    "reviewers": ["correctness", "simplicity", "security", "sui-move-idioms"],
+    "reviewer_model": "opus"
+  },
+  "files": [
+    "Move.toml",
+    "sources/world_cup_pool.move",
+    "sources/competition.move",
+    "sources/pool.move",
+    "tests/competition_tests.move",
+    "tests/pool_tests.move"
+  ],
+  "goal_condition_met": true
+}

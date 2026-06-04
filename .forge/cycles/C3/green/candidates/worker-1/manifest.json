@@ -1,0 +1,7 @@
+{
+  "worker": 1,
+  "target_files": ["sources/scoring.move", "sources/pool.move"],
+  "lines_changed": 485,
+  "blocked": false,
+  "approach": "New scoring.move implements award() (trivial equality check) and allocate() (insertion-sort to rank descending, iterate tiers pooling bps for tied groups, integer-divide per tie-count for dust retention). pool.move adds total_rounds field (populated at create_pool from competition.round_count()), participant_list vector for iteration, and 6 new Table fields (scores, populated_slots, claimable_shares, ranks, claimed, plus scores). submit_group_results populates next-round slots from flat seeding vector (home/away pairs); submit_knockout_results auto-populates via bracket references by resolving winner team index from populated_slots (falling back to competition static slots). conclude checks current_round >= total_rounds for all-resolved guard, then calls scoring::allocate and stores per-participant ranks/shares. claim is single-use with EAlreadyClaimed/ENothingToClaim/ENotConcluded guards."
+}

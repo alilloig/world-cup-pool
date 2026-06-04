@@ -1,0 +1,61 @@
+Test results: 46 passed / 0 failed (all C1/C2 tests stay green; all 21 new C3 tests pass)
+Build warnings: 0
+Build errors: 0
+
+Full sui move test tail:
+[ PASS    ] world_cup_pool::payout_tests::claim_before_conclusion_rejected
+[ PASS    ] world_cup_pool::betting_tests::bet_after_window_close_rejected
+[ PASS    ] world_cup_pool::pool_tests::activation_opens_round_one_and_locks_config
+[ PASS    ] world_cup_pool::betting_tests::bet_exactly_at_window_close_rejected
+[ PASS    ] world_cup_pool::pool_tests::configure_fee_and_distribution_in_configuring
+[ PASS    ] world_cup_pool::scoring_tests::correct_predictions_award_match_weights
+[ PASS    ] world_cup_pool::pool_tests::create_pool_yields_bound_cap_in_configuring_state
+[ PASS    ] world_cup_pool::betting_tests::bet_on_locked_round_rejected
+[ PASS    ] world_cup_pool::pool_tests::distribution_not_summing_to_10000_rejected
+[ PASS    ] world_cup_pool::pool_tests::double_register_rejected
+[ PASS    ] world_cup_pool::betting_tests::bet_strictly_before_window_close_accepted
+[ PASS    ] world_cup_pool::payout_tests::conclude_after_all_resolved_ranks_by_points
+[ PASS    ] world_cup_pool::pool_tests::pool_references_its_competition
+[ PASS    ] world_cup_pool::competition_tests::create_competition_encodes_data_and_version
+[ PASS    ] world_cup_pool::competition_tests::created_competition_is_immutable
+[ PASS    ] world_cup_pool::betting_tests::double_bet_same_match_rejected
+[ PASS    ] world_cup_pool::pool_tests::pot_equals_fee_times_participants
+[ PASS    ] world_cup_pool::payout_tests::conclude_requires_all_rounds_resolved
+[ PASS    ] world_cup_pool::pool_tests::register_pays_exact_fee_into_pot
+[ PASS    ] world_cup_pool::betting_tests::draw_on_knockout_rejected
+[ PASS    ] world_cup_pool::pool_tests::register_wrong_fee_rejected
+[ PASS    ] world_cup_pool::pool_tests::set_distribution_after_activation_rejected
+[ PASS    ] world_cup_pool::betting_tests::place_bet_foreign_competition_rejected
+[ PASS    ] world_cup_pool::pool_tests::set_distribution_after_registration_rejected
+[ PASS    ] world_cup_pool::betting_tests::unregistered_bet_rejected
+[ PASS    ] world_cup_pool::pool_tests::set_fee_after_activation_rejected
+[ PASS    ] world_cup_pool::payout_tests::double_claim_rejected
+[ PASS    ] world_cup_pool::scoring_tests::full_weight_schedule_total_is_sum
+[ PASS    ] world_cup_pool::pool_tests::set_fee_after_registration_rejected
+[ PASS    ] world_cup_pool::pool_tests::single_tier_distribution_accepted
+[ PASS    ] world_cup_pool::pool_tests::too_many_tiers_rejected
+[ PASS    ] world_cup_pool::scoring_tests::group_submission_seeds_first_knockout_round_slots
+[ PASS    ] world_cup_pool::payout_tests::funded_rank_participant_claims_share_once
+[ PASS    ] world_cup_pool::payout_tests::integer_division_dust_stays_in_pot
+[ PASS    ] world_cup_pool::scoring_tests::incorrect_and_absent_predictions_award_zero
+[ PASS    ] world_cup_pool::scoring_tests::knockout_round_autopopulates_next_slots_from_winners
+[ PASS    ] world_cup_pool::payout_tests::non_winner_claim_rejected
+[ PASS    ] world_cup_pool::payout_tests::tied_participants_split_tier_share_equally
+[ PASS    ] world_cup_pool::payout_tests::tier_allocation_splits_pot_across_configured_tiers
+[ PASS    ] world_cup_pool::scoring_tests::resubmit_resolved_round_rejected
+[ PASS    ] world_cup_pool::scoring_tests::submit_group_results_resolves_round_and_opens_next
+[ PASS    ] world_cup_pool::scoring_tests::submit_out_of_order_round_rejected
+[ PASS    ] world_cup_pool::scoring_tests::submit_results_invalid_winner_rejected
+[ PASS    ] world_cup_pool::scoring_tests::submit_results_wrong_cap_rejected
+[ PASS    ] world_cup_pool::payout_tests::unclaimed_shares_stay_claimable
+[ PASS    ] world_cup_pool::scoring_tests::submit_results_wrong_match_count_rejected
+Test result: OK. Total tests: 46; passed: 46; failed: 0
+
+Approach summary:
+1. scoring.move: award() is a ternary equality check. allocate() uses insertion sort to rank participants by descending points, then iterates tiers — a tie group spanning one or more tier slots pools their combined bps, divides total by tie_count (floor), assigns equal shares, leaving integer remainder as unallocated dust.
+
+2. pool.move additions: added total_rounds field (set at create_pool from competition.round_count()) and participant_list vector for deterministic iteration. Added scores/populated_slots/claimable_shares/ranks/claimed Table fields.
+
+3. submit_group_results populates the next knockout round's slots from the admin seeding as a flat home/away interleaved list (seeding[0]=home of next-round match 0, seeding[1]=away of next-round match 0, etc.). submit_knockout_results auto-populates via bracket references: for each BracketRef in this round, resolve winning team index from populated_slots (falling back to competition's static slot), write to next round's slot.
+
+4. conclude checks current_round >= total_rounds (all-resolved guard), calls scoring::allocate, stores per-participant ranks (1 + count of participants with strictly more points) and shares. claim enforces ENotConcluded/EAlreadyClaimed/ENothingToClaim with per-address claimed Table; each claim splits exactly claimable_share from pot Balance.

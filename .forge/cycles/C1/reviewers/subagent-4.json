@@ -1,0 +1,39 @@
+{
+  "reviewer": 4,
+  "dimension": "sui-move-idioms",
+  "findings": [
+    {
+      "severity": "low",
+      "title": "Team / Round names use vector<u8> instead of std::string::String",
+      "file": "sources/competition.move",
+      "line": 13,
+      "description": "Team.name and Round.name are typed vector<u8>. For human-readable, UTF-8 display strings the idiomatic Sui 2024 type is std::string::String (or ascii::String), which carries validation and is what dapp-kit / Display expect to render. Raw vector<u8> works but pushes encoding concerns onto the frontend and loses the self-documenting type.",
+      "recommendation": "Consider std::string::String for name fields (e.g. `name: String`, constructed via `string::utf8(bytes)` in new_team/new_round). Keeps the BCS layout frontend-friendly and matches Display conventions. Acceptable to defer if the frontend already decodes bytes, but worth deciding now since Competition is frozen and the layout is locked at C1."
+    },
+    {
+      "severity": "info",
+      "title": "object::id(competition) vs method-call style is fine; flag only for consistency",
+      "file": "sources/pool.move",
+      "line": 55,
+      "description": "create_pool uses object::id(competition) and uid.to_inner(). Both are idiomatic. object::id(&T) is the canonical accessor for an ID from a reference (no method-syntax equivalent on &Competition exists without a custom accessor), so this is correct Move 2024 usage. Noted only to confirm no change is needed.",
+      "recommendation": "No action. The mix of object::new(ctx)/uid.to_inner()/object::id(...) here is the standard idiom."
+    },
+    {
+      "severity": "info",
+      "title": "OTW-gated init for singleton BookieCap is correct and idiomatic",
+      "file": "sources/world_cup_pool.move",
+      "line": 22,
+      "description": "WORLD_CUP_POOL satisfies all four OTW rules (drop only, no fields, non-generic, module-name uppercase) and is consumed by-value (dropped) in init, which mints the BookieCap exactly once. This matches the bundled one-time-witness.md and module-initializer.md guidance and correctly prevents a future upgrade from re-running init to re-mint the cap. version() free function and the VERSION constant stamped into Competition/Pool follow the versioning convention.",
+      "recommendation": "No action. If a Publisher/Display is added later (C5+ for frontend metadata), reuse this OTW via package::claim — but not required for C1 scaffold scope."
+    },
+    {
+      "severity": "info",
+      "title": "Abilities, ownership, and Coin/Balance boundary are all idiomatic for scaffold",
+      "file": "sources/pool.move",
+      "line": 25,
+      "description": "Pool<phantom T> is key-only (shared object, no store needed); Competition is key-only and frozen via transfer::freeze_object (immutable template, matches ownership decision matrix); BookieCap/PoolCap are key+store (transferable caps). Plain-data structs Team/Round/Match/BracketRef are store+copy+drop, correct for embedded value data. Pot is Balance<T> via balance::zero<T>() (storable escrow type), with Coin<T> reserved for the in/out boundary in C2 — exactly the prescribed boundary. id: UID is the first field of every key struct. Move.toml is edition 2024 with implicit framework deps (no explicit Sui). NO_TEAM and STATE_* are named constants (no magic numbers); EWrongCap is a named error constant reserved for C2 with an explicit allow(unused_const).",
+      "recommendation": "No action for C1. When C2 adds capability assertions, use assert!(cap.pool_id == object::id(pool), EWrongCap) per the existing constant rather than introducing new magic codes."
+    }
+  ],
+  "summary": "C1 is clean Move 2024 scaffold from an idiom standpoint. File-level module syntax, method-call syntax (uid.to_inner(), comp.version()), OTW-gated singleton init, correct ability sets (key-only shared Pool / frozen Competition, key+store caps, copy+drop+store plain data), id:UID first field, Balance<T> pot with Coin<T> deferred to the boundary, implicit framework deps in an edition-2024 Move.toml, named constants for states/sentinels/error codes, and version-field stamping on both Competition and Pool. No magic numbers, no legacy syntax, no leftover stub aborts. The only substantive idiom nit is using vector<u8> rather than std::string::String for the human-readable Team/Round names (low) — worth deciding before the frozen layout locks in at C5. No critical, high, or medium idiom issues."
+}

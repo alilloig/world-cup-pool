@@ -1,0 +1,327 @@
+INCLUDING DEPENDENCY MoveStdlib
+INCLUDING DEPENDENCY Sui
+BUILDING world_cup_pool
+Running Move unit tests
+[ FAIL    ] world_cup_pool::betting_tests::bet_after_window_close_rejected
+[ FAIL    ] world_cup_pool::betting_tests::bet_exactly_at_window_close_rejected
+[ FAIL    ] world_cup_pool::betting_tests::bet_on_locked_round_rejected
+[ FAIL    ] world_cup_pool::betting_tests::bet_strictly_before_window_close_accepted
+[ FAIL    ] world_cup_pool::betting_tests::double_bet_same_match_rejected
+[ FAIL    ] world_cup_pool::betting_tests::draw_on_knockout_rejected
+[ FAIL    ] world_cup_pool::betting_tests::unregistered_bet_rejected
+[ PASS    ] world_cup_pool::competition_tests::create_competition_encodes_data_and_version
+[ FAIL    ] world_cup_pool::pool_tests::activation_opens_round_one_and_locks_config
+[ PASS    ] world_cup_pool::competition_tests::created_competition_is_immutable
+[ FAIL    ] world_cup_pool::pool_tests::configure_fee_and_distribution_in_configuring
+[ PASS    ] world_cup_pool::pool_tests::create_pool_yields_bound_cap_in_configuring_state
+[ FAIL    ] world_cup_pool::pool_tests::distribution_not_summing_to_10000_rejected
+[ FAIL    ] world_cup_pool::pool_tests::double_register_rejected
+[ PASS    ] world_cup_pool::pool_tests::pool_references_its_competition
+[ FAIL    ] world_cup_pool::pool_tests::pot_equals_fee_times_participants
+[ FAIL    ] world_cup_pool::pool_tests::register_pays_exact_fee_into_pot
+[ FAIL    ] world_cup_pool::pool_tests::register_wrong_fee_rejected
+[ FAIL    ] world_cup_pool::pool_tests::set_distribution_after_activation_rejected
+[ FAIL    ] world_cup_pool::pool_tests::set_fee_after_activation_rejected
+[ FAIL    ] world_cup_pool::pool_tests::single_tier_distribution_accepted
+[ FAIL    ] world_cup_pool::pool_tests::too_many_tiers_rejected
+
+Test failures:
+
+Failures in world_cup_pool::betting_tests:
+
+┌── bet_after_window_close_rejected ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test did not error as expected. Expected test to abort with code 104 originating in the module world_cup_pool::betting but instead it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	betting_tests::create_and_configure(./tests/betting_tests.move:76)
+│ 	betting_tests::bet_after_window_close_rejected(./tests/betting_tests.move:176)
+│ 
+└──────────────────
+
+
+┌── bet_exactly_at_window_close_rejected ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test did not error as expected. Expected test to abort with code 104 originating in the module world_cup_pool::betting but instead it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	betting_tests::create_and_configure(./tests/betting_tests.move:76)
+│ 	betting_tests::bet_exactly_at_window_close_rejected(./tests/betting_tests.move:156)
+│ 
+└──────────────────
+
+
+┌── bet_on_locked_round_rejected ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test did not error as expected. Expected test to abort with code 105 originating in the module world_cup_pool::betting but instead it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	betting_tests::create_and_configure(./tests/betting_tests.move:76)
+│ 	betting_tests::bet_on_locked_round_rejected(./tests/betting_tests.move:264)
+│ 
+└──────────────────
+
+
+┌── bet_strictly_before_window_close_accepted ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test was not expected to error, but it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	betting_tests::create_and_configure(./tests/betting_tests.move:76)
+│ 	betting_tests::bet_strictly_before_window_close_accepted(./tests/betting_tests.move:126)
+│ 
+└──────────────────
+
+
+┌── double_bet_same_match_rejected ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test did not error as expected. Expected test to abort with code 101 originating in the module world_cup_pool::betting but instead it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	betting_tests::create_and_configure(./tests/betting_tests.move:76)
+│ 	betting_tests::double_bet_same_match_rejected(./tests/betting_tests.move:196)
+│ 
+└──────────────────
+
+
+┌── draw_on_knockout_rejected ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test did not error as expected. Expected test to abort with code 102 originating in the module world_cup_pool::betting but instead it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	betting_tests::create_and_configure(./tests/betting_tests.move:76)
+│ 	betting_tests::draw_on_knockout_rejected(./tests/betting_tests.move:241)
+│ 
+└──────────────────
+
+
+┌── unregistered_bet_rejected ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test did not error as expected. Expected test to abort with code 100 originating in the module world_cup_pool::betting but instead it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	betting_tests::create_and_configure(./tests/betting_tests.move:76)
+│ 	betting_tests::unregistered_bet_rejected(./tests/betting_tests.move:218)
+│ 
+└──────────────────
+
+Failures in world_cup_pool::pool_tests:
+
+┌── activation_opens_round_one_and_locks_config ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test was not expected to error, but it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	pool_tests::activation_opens_round_one_and_locks_config(./tests/pool_tests.move:306)
+│ 
+└──────────────────
+
+
+┌── configure_fee_and_distribution_in_configuring ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test was not expected to error, but it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	pool_tests::configure_fee_and_distribution_in_configuring(./tests/pool_tests.move:149)
+│ 
+└──────────────────
+
+
+┌── distribution_not_summing_to_10000_rejected ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:228:5
+│     │
+│ 227 │ public fun set_distribution<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _shares: vector<u64>) {
+│     │            ---------------- In this function in world_cup_pool::pool
+│ 228 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test did not error as expected. Expected test to abort with code 4 originating in the module world_cup_pool::pool but instead it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	pool_tests::distribution_not_summing_to_10000_rejected(./tests/pool_tests.move:202)
+│ 
+└──────────────────
+
+
+┌── double_register_rejected ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test did not error as expected. Expected test to abort with code 6 originating in the module world_cup_pool::pool but instead it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	pool_tests::double_register_rejected(./tests/pool_tests.move:419)
+│ 
+└──────────────────
+
+
+┌── pot_equals_fee_times_participants ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test was not expected to error, but it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	pool_tests::pot_equals_fee_times_participants(./tests/pool_tests.move:377)
+│ 
+└──────────────────
+
+
+┌── register_pays_exact_fee_into_pot ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test was not expected to error, but it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	pool_tests::register_pays_exact_fee_into_pot(./tests/pool_tests.move:340)
+│ 
+└──────────────────
+
+
+┌── register_wrong_fee_rejected ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test did not error as expected. Expected test to abort with code 5 originating in the module world_cup_pool::pool but instead it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	pool_tests::register_wrong_fee_rejected(./tests/pool_tests.move:458)
+│ 
+└──────────────────
+
+
+┌── set_distribution_after_activation_rejected ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test did not error as expected. Expected test to abort with code 2 originating in the module world_cup_pool::pool but instead it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	pool_tests::set_distribution_after_activation_rejected(./tests/pool_tests.move:281)
+│ 
+└──────────────────
+
+
+┌── set_fee_after_activation_rejected ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:221:5
+│     │
+│ 220 │ public fun set_entry_fee<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _fee: u64) {
+│     │            ------------- In this function in world_cup_pool::pool
+│ 221 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test did not error as expected. Expected test to abort with code 2 originating in the module world_cup_pool::pool but instead it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	pool_tests::set_fee_after_activation_rejected(./tests/pool_tests.move:254)
+│ 
+└──────────────────
+
+
+┌── single_tier_distribution_accepted ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:228:5
+│     │
+│ 227 │ public fun set_distribution<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _shares: vector<u64>) {
+│     │            ---------------- In this function in world_cup_pool::pool
+│ 228 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test was not expected to error, but it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	pool_tests::single_tier_distribution_accepted(./tests/pool_tests.move:178)
+│ 
+└──────────────────
+
+
+┌── too_many_tiers_rejected ──────
+│ error[E11001]: test failure
+│     ┌─ ./sources/pool.move:228:5
+│     │
+│ 227 │ public fun set_distribution<T>(_pool: &mut Pool<T>, _cap: &PoolCap, _shares: vector<u64>) {
+│     │            ---------------- In this function in world_cup_pool::pool
+│ 228 │     abort ENotImplemented
+│     │     ^^^^^^^^^^^^^^^^^^^^^ Test did not error as expected. Expected test to abort with code 3 originating in the module world_cup_pool::pool but instead it aborted with code 1000 originating in the module world_cup_pool::pool rooted here
+│ 
+│ 
+│ stack trace
+│ 	pool_tests::too_many_tiers_rejected(./tests/pool_tests.move:232)
+│ 
+└──────────────────
+
+Test result: FAILED. Total tests: 22; passed: 4; failed: 18

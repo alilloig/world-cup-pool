@@ -1,0 +1,114 @@
+[
+  {
+    "id": "T-C5-01",
+    "name": "testnet_publish_script_exists",
+    "behavior": "scripts/testnet-publish.sh exists and is executable.",
+    "kind": "integration",
+    "target_file": "scripts/testnet-publish.sh",
+    "covers_acceptance": ["AC-011"]
+  },
+  {
+    "id": "T-C5-02",
+    "name": "seed_script_exists",
+    "behavior": "scripts/seed-fifa2026.sh exists and is executable.",
+    "kind": "integration",
+    "target_file": "scripts/seed-fifa2026.sh",
+    "covers_acceptance": ["AC-011"]
+  },
+  {
+    "id": "T-C5-03",
+    "name": "deployment_json_exists_nonempty",
+    "behavior": "frontend/src/config/deployment.json exists and is non-empty.",
+    "kind": "integration",
+    "target_file": "frontend/src/config/deployment.json",
+    "covers_acceptance": ["AC-011"]
+  },
+  {
+    "id": "T-C5-04",
+    "name": "deployment_has_packageid",
+    "behavior": "deployment.json .packageId is a 0x-prefixed 64-hex object/package id.",
+    "kind": "integration",
+    "target_file": "frontend/src/config/deployment.json",
+    "covers_acceptance": ["AC-011"]
+  },
+  {
+    "id": "T-C5-05",
+    "name": "deployment_has_poolid",
+    "behavior": "deployment.json top-level .poolId is a valid 0x-prefixed object id.",
+    "kind": "integration",
+    "target_file": "frontend/src/config/deployment.json",
+    "covers_acceptance": ["AC-011"]
+  },
+  {
+    "id": "T-C5-06",
+    "name": "deployment_has_competitionid",
+    "behavior": "deployment.json .competitionId is a valid 0x-prefixed object id.",
+    "kind": "integration",
+    "target_file": "frontend/src/config/deployment.json",
+    "covers_acceptance": ["AC-011"]
+  },
+  {
+    "id": "T-C5-07",
+    "name": "deployment_has_bookiecap",
+    "behavior": "deployment.json .bookieCap is a valid 0x-prefixed object id (singleton minted at publish).",
+    "kind": "integration",
+    "target_file": "frontend/src/config/deployment.json",
+    "covers_acceptance": ["AC-011"]
+  },
+  {
+    "id": "T-C5-08",
+    "name": "deployment_has_poolcap",
+    "behavior": "deployment.json .poolCap is a valid 0x-prefixed object id (admin authority for the demo pool).",
+    "kind": "integration",
+    "target_file": "frontend/src/config/deployment.json",
+    "covers_acceptance": ["AC-011"]
+  },
+  {
+    "id": "T-C5-09",
+    "name": "deployment_notes_upgradecap_custody",
+    "behavior": "deployment.json .upgradeCap records the UpgradeCap object id and its custody (publisher/deployer address).",
+    "kind": "integration",
+    "target_file": "frontend/src/config/deployment.json",
+    "covers_acceptance": ["AC-011"]
+  },
+  {
+    "id": "T-C5-10",
+    "name": "package_resolves_on_testnet",
+    "behavior": "sui client object <packageId> --json resolves on testnet (the published package exists on-chain).",
+    "kind": "integration",
+    "target_file": "frontend/src/config/deployment.json",
+    "covers_acceptance": ["AC-011"]
+  },
+  {
+    "id": "T-C5-11",
+    "name": "competition_is_immutable_on_testnet",
+    "behavior": "sui client object <competitionId> --json shows owner Immutable and type contains ::competition::Competition.",
+    "kind": "integration",
+    "target_file": "frontend/src/config/deployment.json",
+    "covers_acceptance": ["AC-011"]
+  },
+  {
+    "id": "T-C5-12",
+    "name": "pool_is_shared_on_testnet",
+    "behavior": "sui client object <poolId> --json shows owner Shared and type contains ::pool::Pool< ...::sui::SUI>.",
+    "kind": "integration",
+    "target_file": "frontend/src/config/deployment.json",
+    "covers_acceptance": ["AC-011"]
+  },
+  {
+    "id": "T-C5-13",
+    "name": "competition_seed_counts",
+    "behavior": "On-chain Competition object has exactly 48 teams, 6 rounds, and 103 matches (FIFA 2026 demo structure).",
+    "kind": "integration",
+    "target_file": "frontend/src/config/deployment.json",
+    "covers_acceptance": ["AC-011"]
+  },
+  {
+    "id": "T-C5-14",
+    "name": "verification_cmd_passes",
+    "behavior": "The acceptance verification_cmd passes: test -s frontend/src/config/deployment.json && jq -e '.packageId and .poolId' frontend/src/config/deployment.json.",
+    "kind": "integration",
+    "target_file": "frontend/src/config/deployment.json",
+    "covers_acceptance": ["AC-011"]
+  }
+]

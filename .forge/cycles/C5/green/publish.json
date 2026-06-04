@@ -1,0 +1,11 @@
+{
+  "network": "testnet",
+  "packageId": "0x4524ba294efec1f9be04a49f6b5452e999e01ce3340c9830da85809c7c09483a",
+  "bookieCap": "0x0b0dccde717584a7d3be491a51739dea552049d03ab965fc670bf06589bf1758",
+  "upgradeCap": {
+    "id": "0x75cb44f5933527e8e5e201bdea0bd38b3c95ca34848291b38be06215585b236b",
+    "custody": "0xfa48ce61314393474915fa05cb757810a6b8aab1c3c11b4b1d265b4cdccd9bed (publisher / deployer address)"
+  },
+  "publishTxDigest": "3HUPBUJJvTqTiBnif6mqXRY3CFHNgNfJSFZKGpbKqGaS",
+  "publishedAtMs": 1780568585000
+}

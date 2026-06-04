@@ -1,0 +1,34 @@
+{
+  "reviewer": "security",
+  "cycle": "C4",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "C4-SEC-01",
+      "severity": "medium",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 453,
+      "title": "Integration run never exercises an unauthorized (wrong-cap / no-cap) caller for any privileged op",
+      "detail": "C4 claims to re-verify AC-001..010 at integration level, and the cap-gating is the single most load-bearing authorization property of the package (PoolCap gates set_entry_fee/set_distribution/activate/submit_group_results/submit_knockout_results/conclude via `assert!(cap.pool_id == object::id(pool), EWrongCap)`; BookieCap gates create_competition). Every privileged PTB in the runner passes the CORRECT cap. There is no negative test where a wrong PoolCap, a foreign BookieCap, or a missing cap is supplied — the EWrongCap reject path is never observed on-chain. The three negative checks present (late bet line 445, set_entry_fee-after-activate line 454, double-claim line 558) all use the right cap and only prove STATE guards (EWindowClosed / ENotConfiguring / EAlreadyClaimed), not the AUTH guard. I verified the contract DOES enforce EWrongCap in pool.move lines 202, 411, 464, 504 and competition.move gates on &BookieCap (line 106), so the contract is NOT vulnerable — this is a coverage gap in the integration claim, not an exploitable hole. Recommend treating the AC-001/002/003 auth claim as 'happy-path only' until a wrong-cap reject is added.",
+      "suggested_fix": "Add an assert_true(... ptb_aborts ...) that mints a SECOND, unrelated PoolCap (e.g. from POOL2's CAP2) and attempts `pool::set_entry_fee`/`pool::conclude` against the MAIN pool with that foreign cap — it must abort (EWrongCap). Optionally also attempt `competition::create_competition` from BOB with no BookieCap to prove BookieCap gating. This is the negative half AC-001/002/003 implies."
+    },
+    {
+      "id": "C4-SEC-02",
+      "severity": "low",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 96,
+      "title": "ptb_aborts treats ANY non-success as the expected reject — cannot distinguish the intended abort code from build/arg/gas errors",
+      "detail": "ptb_aborts (lines 96-105) returns success iff effects.status.status != \"success\", OR the ptb never built/submitted (it swallows CLI failure with `|| true` then checks for absence of success). All three security-relevant negative assertions rely on this: T-C4-06 late_bet_rejected_EWindowClosed (445), T-C4-03 set_entry_fee_after_activate_rejected (454), T-C4-10 double_claim_rejected (558). Each is LABELLED with a specific abort code but the harness never verifies the Move abort code (effects.status.error / abort_code). A future refactor that, say, renames a function or changes an arg type would make the PTB fail to build — and the assertion would still PASS, masking a real regression of the security property. The contracts are correct today (EWindowClosed at betting.move:112, ENotConfiguring via assert_configuring, EAlreadyClaimed at pool.move:592), so no current vulnerability; the risk is a false-green on a future change to a genuine security guard.",
+      "suggested_fix": "In ptb_aborts, additionally require that the failure is a Move abort in the package's module with the expected abort code, e.g. grep effects.status.error / executionErrorSource for the module and `MoveAbort`/abort code, and pass the expected code as an arg. At minimum assert the run produced executed effects (not a build error) before accepting it as a Move-level reject."
+    },
+    {
+      "id": "C4-SEC-03",
+      "severity": "low",
+      "file": "scripts/localnet-lifecycle.sh",
+      "line": 350,
+      "title": "An early-exit between switch-to-BOB and switch-back leaves the active address on a throwaway key (localnet only, no real-fund risk)",
+      "detail": "The runner switches the CLI active address to BOB (lines 350, 387) to drive BOB's register/bet, then switches back to ADMIN (355, 391). These switches are guarded by `|| fail`, but the PTBs run BETWEEN the switches use `ptb_ok ... || fail`, which exits the script while still on BOB if a bet/register fails. Because the env is pinned to localnet (line 204) and never restored to the user's prior env, the worst case is the user is left active on a generated localnet test key (BOB) — an operational annoyance, NOT a path to spending real funds. The trap only cleans $WORK; it does not restore the active address. Flagging for completeness per the env-leak criterion; this is strictly localnet so it cannot leak gas on a shared net.",
+      "suggested_fix": "Capture the original active address up front and add it to the EXIT trap, e.g. `trap 'rm -rf \"$WORK\"; \"$SUI\" client switch --address \"$ADMIN\" >/dev/null 2>&1 || true' EXIT`, so any early exit restores the publisher address regardless of which phase failed."
+    }
+  ]
+}

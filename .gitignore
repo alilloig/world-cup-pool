@@ -1,0 +1,12 @@
+# Verbose tooling artifacts from the Code Forge deploy/seed runners.
+# These hold only raw PTB effects / stderr captures (public IDs + digests),
+# never secrets — but they are noisy and reproducible, so keep them out of VC.
+# NOTE: result.json / review.md / tests.json / deployment.json are intentionally
+# NOT ignored — those are the curated cycle artifacts.
+cycles/**/*.raw.json
+cycles/**/*.err
+.forge/cycles/**/green/*.raw.json
+.forge/cycles/**/green/*.err
+
+# Ephemeral (localnet/devnet) publication files — never commit these.
+Pub.*.toml

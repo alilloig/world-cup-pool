@@ -1,0 +1,54 @@
+{
+  "reviewer": "sui-move-idioms",
+  "cycle": "C3",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "idioms-1",
+      "severity": "medium",
+      "file": "sources/pool.move",
+      "line": 457,
+      "title": "Magic abort code 0 in populated_slot violates named-error-constant idiom",
+      "detail": "populated_slot aborts with `assert!(team != competition::no_team(), 0)` using a bare literal 0 as the abort code. Every other assertion in this package uses a named error constant (EWrongCap, ERoundResolved, EBadResults, ...). Move 2024 idiom is `assert!(cond, ENamedCode)` with named constants, never magic numbers. Code 0 also collides with the convention of the first real error code and gives callers/tests no meaningful discriminant. The bundled move-book (assert!/abort idioms) explicitly recommends named constants.",
+      "suggested_fix": "Add a named constant, e.g. `const ESlotNotPopulated: u64 = 16;` and use `assert!(team != competition::no_team(), ESlotNotPopulated);`."
+    },
+    {
+      "id": "idioms-2",
+      "severity": "low",
+      "file": "sources/pool.move",
+      "line": 488,
+      "title": "Descending insertion sort duplicated between scoring::allocate and pool::conclude",
+      "detail": "The identical descending insertion-sort over an index vector appears verbatim in scoring::allocate (scoring.move:48-60) and again in pool::conclude (pool.move:492-505). conclude already calls scoring::allocate, which has the sorted order internally. Duplicating the sort means the ranking logic and the allocation logic can silently drift apart on a future edit (e.g. a stable-vs-unstable tie ordering change in one but not the other), which is exactly the class of bug the single-source-of-truth idiom prevents. Idiomatically the ranking helper should live in scoring (the pure-math module) and be reused, keeping pool free of math.",
+      "suggested_fix": "Extract a `scoring::rank(points): vector<u64>` (or have allocate also return ranks) and call it from conclude, deleting the duplicated sort+rank block in pool.move."
+    },
+    {
+      "id": "idioms-3",
+      "severity": "low",
+      "file": "sources/pool.move",
+      "line": 277,
+      "title": "Hand-written index while-loops where Move 2024 vector macros read cleaner",
+      "detail": "Several straightforward iterations use manual `let mut i = 0; while (i < v.length()) { ...; i = i + 1 }` scaffolding instead of the Move 2024 macros the module already uses elsewhere (it uses tabulate!/fold!). Examples: assert_valid_winners (pool.move:279-283, a pure validation that is `winners.do_ref!(|w| assert!(*w <= SELECTION_AWAY, EBadResults))` plus a length check), matches_for_round (pool.move:266-272, expressible via a filtered build / do!), and the bps sum already correctly uses fold!. Manual counter loops are more error-prone (off-by-one, forgotten increment) and less idiomatic than `do!`/`do_ref!`/`fold!`. Note: the insertion sorts, the early-`break` bracket search (pool.move:360-369), and the interleaved-seeding two-step writes are legitimately awkward as macros — leave those.",
+      "suggested_fix": "Convert the simple read/validate loops (assert_valid_winners, matches_for_round, the per-match validation passes) to `vector::do_ref!` / `do!`. Leave the sorts and break-bearing searches as explicit loops."
+    },
+    {
+      "id": "idioms-4",
+      "severity": "info",
+      "file": "sources/pool.move",
+      "line": 318,
+      "title": "set_slot/get_slot_inner carry <T> only to reach Pool<T> field access — acceptable but note",
+      "detail": "set_slot<T>/get_slot_inner<T>/resolve_team<T>/auto_populate_from_bracket<T> are generic over T solely because they borrow a Pool<T>; T is otherwise unused. This is correct and unavoidable Move (the phantom T is on the Pool struct, and these helpers must name it to take &Pool<T>). Recording it only so a future reviewer does not mistake it for gratuitous generics. No change required.",
+      "suggested_fix": "None — this is the idiomatic way to write helpers over a phantom-parameterised object."
+    },
+    {
+      "id": "idioms-5",
+      "severity": "info",
+      "file": "sources/pool.move",
+      "line": 240,
+      "title": "Coin/Balance boundary handled idiomatically (into_balance / from_balance / split)",
+      "detail": "Positive note for the consolidator: register joins the entry fee via `pool.pot.join(payment.into_balance())` and claim returns funds via `coin::from_balance(pool.pot.split(amount), ctx)`. This is exactly the recommended Coin<T>-at-the-boundary / Balance<T>-in-storage idiom (balance::split + coin::from_balance, balance::join on the Coin's stripped balance). Method-call syntax is used throughout. No change required.",
+      "suggested_fix": "None."
+    }
+  ],
+  "summary": "Build is clean (0 warnings) and all 46 tests pass. Through the Move 2024 / Sui idiom lens the selected worker-3 deliverable is solid: file-level modules, method-call syntax, named error constants, OTW/BookieCap/PoolCap capability discipline, version-field guards consistent with C1/C2, immutable frozen Competition, shared Pool, Table for keyed growth, and a textbook Coin/Balance escrow boundary (into_balance/join in, split/from_balance out). One real idiom defect: populated_slot aborts with magic code 0 instead of a named constant (medium). Two low cleanliness items: a duplicated descending insertion sort across scoring::allocate and pool::conclude (DRY/single-source-of-truth), and a handful of manual index while-loops that the do!/fold! macros (already used in the same module) would express more safely. Two info notes (acceptable phantom-T helpers; idiomatic Coin/Balance handling). Severity counts: 0 critical, 0 high, 1 medium, 2 low, 2 info.",
+  "verdict": "pass"
+}

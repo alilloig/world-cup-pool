@@ -1,0 +1,7 @@
+{
+  "worker": 2,
+  "cmd": "sui move test",
+  "result": "22 passed / 0 failed",
+  "warnings": 0,
+  "notes": "pool.move: Table<address,bool> for registration (participant_count tracked alongside, table preserves contains/length), Table<BetKey,u8> for bets keyed by a copy+drop+store BetKey{who,match_idx}; pot stays Balance<T>, register joins coin::into_balance with exact-fee assert before double-register assert. distribution validated with fold! (sum==10_000) and 1<=N<=MAX_TIERS. round_status: Configuring->all Locked, Active->round0 Open else Locked. betting.move: check order registered -> valid selection -> draw-on-knockout (before round-lock so T-021 hits EDrawOnKnockout) -> round Open (ERoundLocked) -> already-bet -> window (strict '<' against kickoff-60_000). Window computed from the match's own kickoff_ms."
+}

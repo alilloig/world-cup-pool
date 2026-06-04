@@ -1,0 +1,61 @@
+{
+  "reviewer": "sui-move-idioms",
+  "cycle": "C5",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "C5-IDIOM-01",
+      "severity": "medium",
+      "file": "Move.lock",
+      "line": 39,
+      "title": "Testnet publish not recorded in Move.lock — package is not upgrade-ready via the standard flow",
+      "detail": "AC-011 requires the package retain its UpgradeCap under the 'standard upgradeable policy'. The UpgradeCap is correctly retained by the deployer, but the real testnet publish (packageId 0x4524ba29...483a) is NOT recorded as a published-id/latest-published-id in Move.lock. The [pinned.testnet.world_cup_pool] entry still has source = { root = true } with no published address, and Move.toml has world_cup_pool = '0x0'. The modern automated-address-management idiom (bundled doc develop/manage-packages/automated-address-management.mdx) tracks the published address per-environment in Move.lock; `sui client upgrade` resolves the on-chain package address from that tracking. With no recorded address in version control (the id only lives in deployment.json/publish.json), a future `sui client upgrade --upgrade-capability <cap>` cannot resolve the package and the 'standard upgradeable policy' is effectively unusable without manual reconstruction. This is the real published-at gap — NOT a missing Move.toml [published-at] (see C5-IDIOM-02).",
+      "suggested_fix": "After the real publish, persist the address tracking so the package is upgrade-ready: either commit the post-publish Move.lock (which sui writes with the testnet published-id/latest-published-id automatically when publishing from the repo root with active-env=testnet), or run `sui move manage-package --environment testnet --network-id $(sui client chain-identifier) --original-id 0x4524ba29...483a --latest-id 0x4524ba29...483a --version-number 1`. testnet-publish.sh should do this (or at least print the manage-package command) so the upgrade path is reproducible."
+    },
+    {
+      "id": "C5-IDIOM-02",
+      "severity": "info",
+      "file": "Move.toml",
+      "line": 6,
+      "title": "Do NOT add [published-at] to Move.toml — automated address management is the current idiom",
+      "detail": "The C5 probe flagged 'Move.toml has no published-at'. Per the bundled doc (develop/manage-packages/automated-address-management.mdx): a `published-at` entry in Move.toml is 'no longer required if the data is tracked in Move.lock', and having BOTH a published-at in Move.toml AND tracking in Move.lock 'causes an error when publishing or upgrading'. This repo already uses the modern shape (world_cup_pool = '0x0' in [addresses], Move.lock pinned per-environment). Adding [published-at] would be a regression to the deprecated pattern and would conflict with Move.lock tracking. Verdict on the probe question: published-at in Move.toml is NOT a needed idiom and should NOT be added; the correct fix lives in Move.lock (C5-IDIOM-01).",
+      "suggested_fix": "Leave Move.toml as-is (0x0 + no published-at). Address the upgrade-readiness gap through Move.lock tracking, not Move.toml."
+    },
+    {
+      "id": "C5-IDIOM-03",
+      "severity": "low",
+      "file": "scripts/seed-fifa2026.sh",
+      "line": 250,
+      "title": "create_pool PTB uses 0x2::tx_context::sender; sui::tx_context::sender is the documented form",
+      "detail": "Both create_pool and the optional activate path call `--move-call 0x2::tx_context::sender` to derive the recipient for --transfer-objects. This works (0x2 == sui), but the bundled PTB CLI doc (references/cli/ptb.mdx) and the C4 reference use the name-resolved form `sui::tx_context::sender`. The PTB CLI supports name resolution for sui/std/deepbook. Minor idiom inconsistency only; not a defect.",
+      "suggested_fix": "Optionally normalize to `--move-call sui::tx_context::sender` for readability and consistency with the documented examples. No functional change."
+    },
+    {
+      "id": "C5-IDIOM-04",
+      "severity": "info",
+      "file": "scripts/testnet-publish.sh",
+      "line": 92,
+      "title": "Explicit --gas-budget on publish is optional on modern CLI (auto-estimated)",
+      "detail": "`sui client publish --json --gas-budget 1000000000 <path>` sets an explicit budget. Per references/cli/client.mdx, an explicit gas-budget is only needed 'if you're using an older version of Sui'; modern CLI auto-estimates via dry-run. The explicit 1 SUI ceiling is a safe, defensible choice (publish is heavy, and a fixed ceiling guards against runaway estimates), so this is acceptable. Noting it only for completeness — the command form itself is fully current (no deprecated flags).",
+      "suggested_fix": "No action required. The explicit budget is a reasonable belt-and-suspenders; keep it or drop it to rely on auto-estimation."
+    },
+    {
+      "id": "C5-IDIOM-05",
+      "severity": "low",
+      "file": "scripts/seed-fifa2026.sh",
+      "line": 258,
+      "title": "objectType substring selectors are mostly robust but Pool<...> match relies on the trailing '<'",
+      "detail": "created_id matches on objectType substring via jq contains(). The selectors are well chosen: '0x2::package::UpgradeCap', '::world_cup_pool::BookieCap', '::competition::Competition', '::pool::PoolCap', and '::pool::Pool<' (the trailing '<' correctly disambiguates the generic Pool<T> from PoolCap, since 'Pool' alone would also match 'PoolCap'). This is correct and idiomatic. One fragility: objectType in objectChanges is fully-qualified with the publishing package address (e.g. 0x4524..::pool::Pool<0x2::sui::SUI>), so '::pool::Pool<' is robust to the package-address prefix but assumes exactly one Pool is created in the createpool PTB (true here). head -1 makes it tolerant of ordering but would silently pick the first if multiple matched. Fine for this single-pool deploy; flagging as a robustness note for reuse.",
+      "suggested_fix": "Keep the selectors. If these helpers are ever reused for multi-pool/multi-object PTBs, tighten the match (e.g. exact module::type prefix on the deployed package address) instead of relying on contains()+head -1."
+    },
+    {
+      "id": "C5-IDIOM-06",
+      "severity": "info",
+      "file": "frontend/src/config/deployment.json",
+      "line": 14,
+      "title": "deployment.json is well-shaped for TS SDK 2.0 / dapp-kit consumption",
+      "detail": "Positive idiom note (no defect). All object IDs are 0x-prefixed strings, entryFeeMist is a string (correct — u64 amounts exceed JS safe-integer range and the SDK 2.0 tx builder/bcs expects bigint-compatible strings), coinType is the full canonical type string '0x2::sui::SUI' (directly usable as a moveCall type argument and as Coin<T> filter in dapp-kit), and distributionBps are plain numbers (each < 2^53, safe). Top-level packageId + poolId satisfy the AC-011 verification_cmd. The shape maps cleanly onto AC-012's dapp-kit register/bet/claim flows. Minor future-proofing: consider also surfacing the SUI coin decimals (9) and the chain identifier so the frontend need not hardcode them, but neither is required by AC-011.",
+      "suggested_fix": "No change required. Optionally add `chainId`/`decimals` for AC-012 convenience."
+    }
+  ]
+}

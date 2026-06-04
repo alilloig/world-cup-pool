@@ -1,0 +1,39 @@
+{
+  "reviewer": 3,
+  "dimension": "security",
+  "findings": [
+    {
+      "severity": "low",
+      "title": "No version-guard helper; stored version is never asserted, risking unguarded C2+ mutators",
+      "file": "sources/pool.move",
+      "line": 87,
+      "description": "Pool and Competition each carry a `version: u64` field stamped at creation (the AC-011 scaffold), but there is no `assert_version`/`assert!(p.version == VERSION, ...)` helper anywhere, and the only error constant reserved (`EWrongCap`) is for cap-mismatch, not version-mismatch. The spec's upgradeability section explicitly says version must be 'asserted on entry so a future upgrade can migrate safely.' In C1 there are no state-mutating entry functions, so nothing is exploitable today. The risk is structural: if C2 adds register/activate/submit/claim mutators and the team forgets a version assert, a post-upgrade caller could drive an old-schema object through new logic. Establishing the guard now (even as a no-op-on-v1 helper) makes the later admin/claim paths safe by default.",
+      "recommendation": "Add a package-level `EWrongVersion` constant and a `fun assert_version<T>(p: &Pool<T>)` (and Competition equivalent) that C2+ entry/admin functions call first. Cheap to add now, easy to forget later."
+    },
+    {
+      "severity": "info",
+      "title": "BookieCap singleton confers authority to author ANY competition; cap is not bound to a target",
+      "file": "sources/competition.move",
+      "line": 106,
+      "description": "create_competition takes `_cap: &BookieCap` purely as a possession/presence check (the underscore is correct — ownership IS the authorization, no per-target assert is needed or possible at creation time). This is the right capability discipline for an authoring cap. Noting it only so it is not mistaken for a missing check during consolidation: unlike PoolCap (which is correctly bound to its Pool by stored ID for C2 admin asserts), BookieCap is intentionally a global authoring authority and should NOT be ID-bound. The OTW (`WORLD_CUP_POOL`: drop-only, no fields, non-generic, module-named) and its by-value consumption in `init` minting a single BookieCap to the publisher are sound and one-time.",
+      "recommendation": "No change. Confirm in C2 that PoolCap-gated admin functions DO assert `cap.pool_id == object::id(pool)` using the exposed `cap_pool_id` accessor — the binding scaffolding here is correct and enforceable."
+    },
+    {
+      "severity": "info",
+      "title": "Pot Balance<T> has no extracting accessor; escrow field design is safe for C1",
+      "file": "sources/pool.move",
+      "line": 107,
+      "description": "The pot is a `Balance<T>` (the correct storable escrow type, not a freely-transferable `Coin<T>` field), initialized via `balance::zero<T>()`. The only accessor, `pot_value`, returns a copied `u64` — there is no `&mut Balance` accessor, no `balance::split`/`withdraw` exposed, and no public mutator that could drain the pot. Coin<->Balance conversion is correctly deferred to the C2/C3 in/out boundary. No drain path exists in C1.",
+      "recommendation": "No change. In C2/C3, keep deposit (`coin::into_balance` -> `pot.join`) and claim (`pot.split` -> `coin::from_balance`) internal/gated; never expose a public `&mut Balance` accessor."
+    },
+    {
+      "severity": "info",
+      "title": "Object ownership topology is correct: Competition frozen, Pool shared, caps returned-not-blind-transferred",
+      "file": "sources/pool.move",
+      "line": 48,
+      "description": "create_pool shares the Pool via `transfer::share_object` (correct for the open multi-writer participant set) and RETURNS the PoolCap by value rather than blind-transferring it — the PTB caller controls custody, so there is no object/capability leak to a wrong party. Competition is frozen via `transfer::freeze_object` immediately at creation with no owned/shared escape hatch, matching the immutable-template requirement (AC-001). The `#[test_only] freeze_for_testing` helper bypasses the BookieCap gate but is `#[test_only]`, so it cannot reach the production surface. No Clock is used in C1 (deferred to C2), so the immutable-`&Clock` concern is not yet applicable.",
+      "recommendation": "No change."
+    }
+  ],
+  "summary": "C1 scaffold is security-clean: no critical or high findings. Authorization discipline is correct — a sound OTW (drop-only, no fields, non-generic, module-named) consumed by-value in init mints a single BookieCap to the publisher; Competition creation is gated on `&BookieCap` possession and frozen immediately with no mutable escape hatch; the PoolCap is bound to its Pool by a stored, accessor-exposed ID that makes C2 admin asserts enforceable; the Pool is correctly shared and the cap is returned (not blind-transferred) so nothing leaks. Escrow is a `Balance<T>` with no draining/`&mut` accessor. The only actionable item is a low-severity structural nudge: add a version-assert helper now so C2+ admin/claim mutators are version-guarded by default rather than relying on the team remembering. No C1 decision makes a later admin or claim path unsafe."
+}

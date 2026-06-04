@@ -1,0 +1,9 @@
+{
+  "worker": 1,
+  "target_files": [
+    "sources/competition.move",
+    "sources/pool.move"
+  ],
+  "lines_changed": 28,
+  "blocked": false
+}

@@ -1,0 +1,10 @@
+{
+  "worker": 3,
+  "target_files": [
+    "sources/competition.move",
+    "sources/pool.move"
+  ],
+  "lines_changed": 22,
+  "blocked": false,
+  "notes": "competition::create_competition: removed abort, assembled Competition struct with version stamped from world_cup_pool::version(), called transfer::freeze_object. pool::create_pool<T>: allocated UID first, captured pool_id via to_inner() before moving the UID into the Pool struct, built Pool with balance::zero<T>() pot and STATE_CONFIGURING, called transfer::share_object, returned PoolCap with pool_id bound to the shared pool's id. ENotImplemented constants retained but now unused (warnings only, no errors)."
+}

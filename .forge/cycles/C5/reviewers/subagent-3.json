@@ -1,0 +1,88 @@
+{
+  "reviewer": "simplicity",
+  "cycle": "C5",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "C5-SIMP-01",
+      "severity": "medium",
+      "file": "scripts/seed-fifa2026.sh",
+      "line": 105,
+      "title": "created_id() copy-pasted across all three scripts instead of shared",
+      "detail": "The created_id() jq one-liner is byte-for-byte identical in testnet-publish.sh:49-51, seed-fifa2026.sh:105-107, and the existing localnet-lifecycle.sh:163-165. Three independent definitions of the same object-extraction logic. If the objectChanges JSON shape ever shifts (e.g. a sui CLI upgrade), three copies must be patched in lockstep.",
+      "suggested_fix": "Extract created_id() (and the sui-binary resolver, die()/fail(), and the 'run ptb then assert effects.status.status==success' wrapper) into a single scripts/lib/sui-helpers.sh sourced by all three scripts."
+    },
+    {
+      "id": "C5-SIMP-02",
+      "severity": "medium",
+      "file": "scripts/seed-fifa2026.sh",
+      "line": 230,
+      "title": "PTB run + success-assert block duplicated 4x inline instead of a ptb_ok helper",
+      "detail": "seed-fifa2026.sh repeats the same pattern four times (lines 228-235 create_competition, 248-257 create_pool, 276-285 config, 300-310 activate): run 'sui client ptb ... --json >FILE 2>FILE.err || true' then 'jq -e .effects.status.status==success || { dump head -c; die }'. The C4 runner already solved this exact need with a reusable ptb_ok() (localnet-lifecycle.sh:99-110). C5 ignored it and inlined four near-identical copies, each with hand-tuned head-c byte counts.",
+      "suggested_fix": "Reuse / share the C4 ptb_ok() helper (parameterized on gas budget) so each transaction is a single ptb_ok call rather than an 8-line copy-paste."
+    },
+    {
+      "id": "C5-SIMP-03",
+      "severity": "low",
+      "file": "scripts/seed-fifa2026.sh",
+      "line": 56,
+      "title": "NOTES and NOTES_FORGE variables declared but never used",
+      "detail": "Lines 56-57 set NOTES and NOTES_FORGE pointing at integration_notes.md, but neither variable is referenced anywhere else in the script (grep confirms only the two assignment lines). Dead configuration that implies the script writes the notes file when it does not.",
+      "suggested_fix": "Delete the two unused assignments."
+    },
+    {
+      "id": "C5-SIMP-04",
+      "severity": "low",
+      "file": "scripts/seed-fifa2026.sh",
+      "line": 375,
+      "title": "export SEED_ACTIVATE_RESULT on last line is ineffective (subprocess invocation)",
+      "detail": "The script is documented and run as 'bash scripts/seed-fifa2026.sh' (a child process). The final 'export SEED_ACTIVATE_RESULT=...' sets a variable in the child's environment that dies with the process; a parent cannot read it unless the script is sourced (it is not). The comment 'Record outcome for the result phase' overstates what the line accomplishes.",
+      "suggested_fix": "Either print the result to stdout (already done via the SEED OK banner) and have the result phase parse it, or write it into seed.json — drop the no-op export."
+    },
+    {
+      "id": "C5-SIMP-05",
+      "severity": "low",
+      "file": "scripts/seed-fifa2026.sh",
+      "line": 358,
+      "title": "deployment.json copied to two byte-identical seed artifacts",
+      "detail": "After writing DEPLOY (frontend/src/config/deployment.json), the script 'cp DEPLOY SEED_OUT' and 'cp DEPLOY SEED_OUT_FORGE' (lines 358-359), producing cycles/C5/seed.json and .forge/cycles/C5/green/seed.json as exact duplicates of deployment.json. Three identical copies of the same payload under three names is redundant; a reader cannot tell which is canonical.",
+      "suggested_fix": "If a forge artifact must exist, symlink it or make seed.json the source and have deployment.json be the copy; or just keep deployment.json and reference its path from the green dir. Avoid two literal duplicates with no distinguishing content."
+    },
+    {
+      "id": "C5-SIMP-06",
+      "severity": "low",
+      "file": "scripts/seed-fifa2026.sh",
+      "line": 45,
+      "title": "no_team() sentinel (u64::MAX) hardcoded as a magic literal in two scripts",
+      "detail": "NT=18446744073709551615 is hand-typed in seed-fifa2026.sh:45 and again in localnet-lifecycle.sh:37, each with a 'no_team() sentinel' comment. The value is a contract-defined constant (competition::no_team()); baking the literal into shell risks silent drift if the Move sentinel ever changes, and it is the kind of magic number the simplicity lens flags.",
+      "suggested_fix": "Centralize the sentinel in the shared helper lib, or derive it once; at minimum keep a single source of truth rather than two hand-typed copies."
+    },
+    {
+      "id": "C5-SIMP-07",
+      "severity": "low",
+      "file": "scripts/seed-fifa2026.sh",
+      "line": 226,
+      "title": "Misleading PTB-command count print echoes raw bash array length",
+      "detail": "Line 226 prints 'PTB commands ~ ${#ARGS[@]} (array entries incl. flags)'. As the integration notes themselves concede, this counts every --flag and operand as a separate entry (~1440), not the ~192 actual PTB commands. The print is self-acknowledged as inaccurate, which is more noise than signal for an operator watching the deploy.",
+      "suggested_fix": "Either compute the real command count (count --move-call/--make-move-vec/--transfer-objects tokens) or drop the line; do not print a number the comment immediately disclaims."
+    },
+    {
+      "id": "C5-SIMP-08",
+      "severity": "low",
+      "file": "scripts/testnet-publish.sh",
+      "line": 27,
+      "title": "sui-binary resolver block duplicated verbatim in three scripts",
+      "detail": "The SUI_BIN/command -v/HOME fallback resolver is identical in testnet-publish.sh:27-33, seed-fifa2026.sh:36-42, and localnet-lifecycle.sh:25-31. Same five-line if/elif/else in three places — classic shared-helper candidate flagged by the simplicity lens.",
+      "suggested_fix": "Move the resolver into the proposed scripts/lib/sui-helpers.sh and source it; keeps PATH/override policy consistent across all runners."
+    },
+    {
+      "id": "C5-SIMP-09",
+      "severity": "info",
+      "file": "scripts/seed-fifa2026.sh",
+      "line": 318,
+      "title": "Programmatic 103-match/30-bracket generation is appropriately a loop (not over-engineered)",
+      "detail": "Positive note for balance: the matches and bracket refs are built with bounded for-loops + small add_match/add_bracket helpers and guarded by exact-count asserts ('built $mk, expected 103'). This is the lightest correct approach — no copy-pasted 103-line block and no over-abstracted generator. No change needed; recorded so the consolidator does not treat the generation logic as a simplicity gap.",
+      "suggested_fix": "None — keep as is."
+    }
+  ]
+}

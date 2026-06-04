@@ -1,0 +1,18 @@
+BUILD: PASS (0 warnings)
+TESTS: 46 passed, 0 failed
+TARGET FILES: sources/scoring.move (132 lines), sources/pool.move (643 lines)
+
+APPROACH SUMMARY:
+1. TIE-SPLIT: scoring::allocate() sorts participants by descending points using selection sort, then walks tiers; a tie group spanning T consecutive tier slots gets their combined bps divided equally (integer division, dust stays in pot). The sorted order groups tied participants together; tier_span = min(tie_count, remaining_tiers) determines how many tiers the tie group absorbs.
+
+2. BRACKET AUTO-POPULATION: submit_knockout_results() first resolves populated_home/populated_away or competition match_slots to find the winning team for each match in the round, then walks competition.bracket_refs checking from_match membership in the current round to populate to_match's to_slot in the pool's populated_home/populated_away tables.
+
+3. round_count LAZY INIT: Pool stores round_count (set lazily on first submit_*_results call from competition.round_count()); conclude() checks current_round == round_count to enforce all-resolved. round_status() uses the simple current_round comparison without round_count to avoid the bootstrapping problem before any submit.
+
+4. CLAIM: payouts Table<address, PayoutRecord> is populated at conclude() with (rank, share, claimed=false); claim() aborts ENothingToClaim if not in table or share==0, EAlreadyClaimed if claimed, else splits the share from pot.Balance and marks claimed=true. Unclaimed shares stay in pot indefinitely.
+
+Test run tail:
+[ PASS    ] world_cup_pool::payout_tests::unclaimed_shares_stay_claimable
+[ PASS    ] world_cup_pool::scoring_tests::submit_results_wrong_cap_rejected
+[ PASS    ] world_cup_pool::scoring_tests::submit_results_wrong_match_count_rejected
+Test result: OK. Total tests: 46; passed: 46; failed: 0

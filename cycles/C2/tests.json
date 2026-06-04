@@ -1,0 +1,164 @@
+[
+  {
+    "id": "T-005",
+    "name": "configure_fee_and_distribution_in_configuring",
+    "behavior": "While the pool is Configuring, the PoolCap holder calls set_entry_fee and set_distribution with a valid 3-tier bps vector that sums to 10_000; both values are stored and readable via entry_fee()/distribution().",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/pool_tests.move",
+    "covers_acceptance": "AC-003"
+  },
+  {
+    "id": "T-006",
+    "name": "single_tier_distribution_accepted",
+    "behavior": "A single-tier distribution [10_000] is accepted (N == 1, the lower bound of 1 <= N <= MAX_TIERS) and stored.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/pool_tests.move",
+    "covers_acceptance": "AC-003"
+  },
+  {
+    "id": "T-007",
+    "name": "distribution_not_summing_to_10000_rejected",
+    "behavior": "set_distribution with bps shares [5000,3000,1000] (sum 9000 != 10000) aborts with EBadDistribution.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/pool_tests.move",
+    "covers_acceptance": "AC-003"
+  },
+  {
+    "id": "T-008",
+    "name": "too_many_tiers_rejected",
+    "behavior": "set_distribution with MAX_TIERS+1 tiers (still summing to 10_000, so the only violated invariant is the tier count) aborts with ETierCount.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/pool_tests.move",
+    "covers_acceptance": "AC-003"
+  },
+  {
+    "id": "T-009",
+    "name": "set_fee_after_activation_rejected",
+    "behavior": "After activate() leaves Configuring, a later set_entry_fee call aborts with ENotConfiguring (config locked on activation).",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/pool_tests.move",
+    "covers_acceptance": "AC-003"
+  },
+  {
+    "id": "T-010",
+    "name": "set_distribution_after_activation_rejected",
+    "behavior": "After activate() leaves Configuring, a later set_distribution call aborts with ENotConfiguring.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/pool_tests.move",
+    "covers_acceptance": "AC-003"
+  },
+  {
+    "id": "T-011",
+    "name": "activation_opens_round_one_and_locks_config",
+    "behavior": "Before activation round 0 status is Locked; after activate() the pool is no longer Configuring and round 0 transitions to Open.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/pool_tests.move",
+    "covers_acceptance": "AC-006"
+  },
+  {
+    "id": "T-012",
+    "name": "register_pays_exact_fee_into_pot",
+    "behavior": "A participant registers by paying exactly the entry fee Coin<SUI>; is_registered becomes true, participant_count == 1, and the pot Balance value equals the entry fee.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/pool_tests.move",
+    "covers_acceptance": "AC-004"
+  },
+  {
+    "id": "T-013",
+    "name": "pot_equals_fee_times_participants",
+    "behavior": "Two distinct addresses each register paying the exact fee; participant_count == 2 and the escrowed pot equals entry_fee * 2 (pot == fee x participants invariant).",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/pool_tests.move",
+    "covers_acceptance": "AC-004"
+  },
+  {
+    "id": "T-014",
+    "name": "double_register_rejected",
+    "behavior": "A second register call from the same address aborts with EAlreadyRegistered.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/pool_tests.move",
+    "covers_acceptance": "AC-004"
+  },
+  {
+    "id": "T-015",
+    "name": "register_wrong_fee_rejected",
+    "behavior": "A register call paying FEE+1 (not exactly the entry fee) aborts with EWrongFee.",
+    "kind": "unit",
+    "target_file": "sources/pool.move",
+    "test_file": "tests/pool_tests.move",
+    "covers_acceptance": "AC-004"
+  },
+  {
+    "id": "T-016",
+    "name": "bet_strictly_before_window_close_accepted",
+    "behavior": "With the Clock set to first_kickoff-60_000-1 ms (one ms strictly before the round-0 window close of 940_000), a registered participant's 1X2 home bet on the group match is accepted and recorded (has_bet true, bet_selection == home).",
+    "kind": "unit",
+    "target_file": "sources/betting.move",
+    "test_file": "tests/betting_tests.move",
+    "covers_acceptance": "AC-006"
+  },
+  {
+    "id": "T-017",
+    "name": "bet_exactly_at_window_close_rejected",
+    "behavior": "With the Clock set to exactly first_kickoff-60_000 ms (the cutoff itself, 940_000), a bet on the group match aborts with EWindowClosed (the boundary is closed, '<' not '<=').",
+    "kind": "unit",
+    "target_file": "sources/betting.move",
+    "test_file": "tests/betting_tests.move",
+    "covers_acceptance": "AC-006"
+  },
+  {
+    "id": "T-018",
+    "name": "bet_after_window_close_rejected",
+    "behavior": "With the Clock set to first_kickoff-60_000+1 ms (after the cutoff), a bet on the group match aborts with EWindowClosed.",
+    "kind": "unit",
+    "target_file": "sources/betting.move",
+    "test_file": "tests/betting_tests.move",
+    "covers_acceptance": "AC-006"
+  },
+  {
+    "id": "T-019",
+    "name": "double_bet_same_match_rejected",
+    "behavior": "After a registered participant bets on the group match within the open window, a second bet on the same match aborts with EAlreadyBet (one bet per match).",
+    "kind": "unit",
+    "target_file": "sources/betting.move",
+    "test_file": "tests/betting_tests.move",
+    "covers_acceptance": "AC-005"
+  },
+  {
+    "id": "T-020",
+    "name": "unregistered_bet_rejected",
+    "behavior": "A bet by an address that never registered aborts with ENotRegistered.",
+    "kind": "unit",
+    "target_file": "sources/betting.move",
+    "test_file": "tests/betting_tests.move",
+    "covers_acceptance": "AC-005"
+  },
+  {
+    "id": "T-021",
+    "name": "draw_on_knockout_rejected",
+    "behavior": "A DRAW selection on a knockout match aborts with EDrawOnKnockout (knockout matches are winner-only).",
+    "kind": "unit",
+    "target_file": "sources/betting.move",
+    "test_file": "tests/betting_tests.move",
+    "covers_acceptance": "AC-005"
+  },
+  {
+    "id": "T-022",
+    "name": "bet_on_locked_round_rejected",
+    "behavior": "After activating round 0, round 1 (knockout) is still Locked (teams unpopulated); an otherwise-legal winner-only bet on its match aborts with ERoundLocked.",
+    "kind": "unit",
+    "target_file": "sources/betting.move",
+    "test_file": "tests/betting_tests.move",
+    "covers_acceptance": "AC-006"
+  }
+]

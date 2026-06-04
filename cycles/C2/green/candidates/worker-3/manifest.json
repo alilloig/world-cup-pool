@@ -1,0 +1,7 @@
+{
+  "worker": 3,
+  "cmd": "sui move test",
+  "result": "22 passed / 0 failed",
+  "warnings": 0,
+  "notes": "Implemented pool.move (set_entry_fee/set_distribution/activate/register + config & bet accessors) and betting.move (place_bet + window/selection gating). Collections: Table<address,bool> for participants (unbounded set), Table<address,VecMap<u64,u8>> for bets, vector<u8> round_statuses (idx beyond length == Locked, lazy open). Pot stays Balance<T> via coin.into_balance()+join, never drained. Validation order in place_bet: registered -> selection-valid -> draw-on-knockout -> round-open(locked) -> already-bet -> window. Draw-on-knockout checked BEFORE round-status because T-021 bets DRAW on the still-Locked knockout match and expects EDrawOnKnockout, while T-022 bets HOME on the same match and expects ERoundLocked. Window uses strict '<' close_at=earliest_kickoff-60_000. LSP diagnostics clean on both files."
+}

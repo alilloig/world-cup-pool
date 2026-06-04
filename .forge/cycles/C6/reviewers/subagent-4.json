@@ -1,0 +1,29 @@
+{
+  "reviewer": 4,
+  "dimension": "sdk2-dappkit-idioms",
+  "model": "opus",
+  "summary": "PASS. The frontend is a correct, idiomatic Sui SDK 2.0 + dapp-kit-react 2.0 migration with zero critical/high findings. Verified every API call against the installed node_modules types (not training memory): createDAppKit({networks, defaultNetwork, createClient}) with SuiGrpcClient({network, baseUrl}) from @mysten/sui/grpc matches the dapp-kit-instance + Next.js docs exactly; DAppKitProvider wiring and useCurrentAccount/useCurrentClient hooks from @mysten/dapp-kit-react are correct; ConnectButton is imported from the @mysten/dapp-kit-react/ui subpath (confirmed in package exports). The Register module augmentation targets @mysten/dapp-kit-core, where the Register interface is canonically declared (RegisteredDAppKit = ResolvedRegister['dAppKit'] reads from core's Register) — this is actually MORE robust than the doc example which augments @mysten/dapp-kit-react; both work via the react package's `export * from @mysten/dapp-kit-core`, so type inference is preserved. NO removed/legacy APIs present anywhere in src: no @mysten/sui/client SuiClient, no getFullnodeUrl, no SuiClientProvider/WalletProvider/createNetworkConfig, no useSuiClientQuery/useConnectWallet, no @mysten/dapp-kit (classic) import, and crucially NO `@mysten/dapp-kit/dist/index.css` import (UI are Lit web components themed via CSS custom props). The getObject read uses the 2.0 core shape `client.core.getObject({ objectId, include: { json: true } })` returning `{ object }` with `object.json: Record<string,unknown>|null` — exactly per the installed client/types.d.mts — NOT the old `client.getObject({ id, options: { showContent } })` JSON-RPC shape, and parsing reads `object.json` not `data.content.fields`. Next.js app-router idioms are correct: the window-touching dapp-kit tree is behind next/dynamic { ssr:false } in page.tsx with a loading fallback, 'use client' is placed on every client module (providers/AppShell/PoolView/page), and React Query is correctly NOT pulled in (optional in 2.0). ESM is correct (type:module, moduleResolution:bundler, all @mysten/* are ESM-only and imported, never require'd). `tsc --noEmit` passes clean. Two minor, non-blocking observations below.",
+  "findings": [
+    {
+      "id": "IDM-1",
+      "severity": "medium",
+      "file": "frontend/src/lib/sui.ts",
+      "line": 125,
+      "title": "Reads object via `include: { json: true }` instead of BCS `content` — SDK docs warn the json shape is API-dependent",
+      "detail": "fetchPoolState uses `client.core.getObject({ objectId, include: { json: true } })` and parses `object.json` field-by-field (parsePoolJson maps snake_case keys: total_rounds, current_round, entry_fee, etc.). The installed @mysten/sui client types (client/types.d.mts, ObjectInclude.json + Object.json) carry an explicit warning: 'The exact shape and field names of this data may vary between different API implementations (JSON-RPC vs gRPC or GraphQL). For consistent data across APIs, use the `content` field and parse the BCS data directly.' Because this code hard-codes the gRPC json field names, swapping the client transport (e.g. to jsonRpc, or a future gRPC json shape change) could silently break parsing at runtime — getObject would still succeed but parsePoolJson would read undefined and produce NaN/throw. The implementer already flagged the table-backed reads as deferred; this is the same class of fragility for the inline fields. Not a migration error and currently correct against the pinned SuiGrpcClient, hence medium not high.",
+      "suggested_fix": "Prefer `include: { content: true }` and parse via a generated/handwritten BCS struct (`PoolStruct.parse(object.content)`) for transport-independent, type-checked field access; or, if staying on json, add a comment pinning the dependency to SuiGrpcClient's json projection and a defensive guard that throws a clear error when an expected key is absent rather than coercing undefined to NaN.",
+      "doc_ref": "node_modules/@mysten/sui/dist/client/types.d.mts (ObjectInclude.json + Object.json warnings); .ts-sdk-docs/dapp-kit/dapp-kit-instance.mdx"
+    },
+    {
+      "id": "IDM-2",
+      "severity": "low",
+      "file": "frontend/src/lib/dapp-kit.ts",
+      "line": 18,
+      "title": "`networks: [deployment.network] as const` widens to string[] rather than a `['testnet']` literal tuple",
+      "detail": "deployment.network is imported from JSON (resolveJsonModule), so its type is the widened `string`, not the literal `'testnet'`. The `as const` on the array therefore cannot narrow the element — TNetworks resolves to `string[]`, and consequently `dAppKit` stores/hooks type the current network as `string` rather than the literal union the doc examples (`networks: ['testnet']`) produce. This is type-safe and runtime-correct (SuiClientTypes.Network includes a `(string & {})` branch, which is why tsc passes), but it loses the small bit of literal-narrowing the canonical examples get. Purely a typing-precision nit.",
+      "suggested_fix": "Optional: define the network as a literal in code, e.g. `const NETWORK = 'testnet' as const;` and use that for `networks`/`defaultNetwork`, asserting at runtime that `deployment.network === NETWORK`. Leaves hooks typed to the literal union. Safe to skip for a single-network demo.",
+      "doc_ref": ".ts-sdk-docs/dapp-kit/getting-started/next-js.mdx (Step 1 uses literal `networks: ['testnet']`); node_modules/@mysten/sui/dist/client/types.d.mts:17 (Network union)"
+    }
+  ],
+  "cluster_counts": { "critical": 0, "high": 0, "medium": 1, "low": 1 }
+}

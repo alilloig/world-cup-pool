@@ -1,0 +1,11 @@
+{
+  "cycle": "C2",
+  "selected_worker": 4,
+  "n_candidates": 4,
+  "all_candidates_passed": true,
+  "root_verification": "22 passed / 0 failed",
+  "warnings": 0,
+  "lsp_clean": true,
+  "selection_rationale": "worker-4 models pool lifecycle as a derived round-state machine and keys bets with a composite BetKey table, the cleanest and most idiomatic of the four. Its betting window is anchored to the earliest kickoff across all matches in a round, making it multi-match-safe, unlike worker-2's per-match kickoff deviation that mis-handles staggered rounds. worker-4 is the only candidate that is fully LSP-clean (zero move-analyzer diagnostics) in addition to passing 22/22 warning-free.",
+  "timestamp": "2026-06-04T08:26:57Z"
+}

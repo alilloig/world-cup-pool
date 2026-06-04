@@ -1,0 +1,63 @@
+{
+  "reviewer": "simplicity",
+  "cycle": "C3",
+  "model": "opus",
+  "findings": [
+    {
+      "id": "simplicity-1",
+      "severity": "medium",
+      "file": "sources/pool.move",
+      "line": 492,
+      "title": "Descending insertion sort duplicated verbatim between scoring::allocate and conclude",
+      "detail": "conclude (pool.move:492-505) reimplements the exact descending insertion-sort-on-indices that scoring::allocate already performs (scoring.move:48-60). Same loop, same comparison `points[sorted_idx[j-1]] < key_pts`, same borrow_mut swaps. The pot is allocated by scoring::allocate (which sorts internally) and then conclude sorts the identical `points` vector a second time just to derive ranks. Two copies of non-trivial ordering logic must be kept in lockstep; if a tie/ordering rule ever changes, a maintainer must edit both or the rank vector and the share vector silently disagree.",
+      "suggested_fix": "Extract the sort into one helper (e.g. scoring::sorted_indices_desc(points): vector<u64>) and call it from both allocate and conclude. Better still, have scoring expose a single function that returns (shares, ranks) computed off one sort, so the pot split and the standings are provably derived from the same ordering."
+    },
+    {
+      "id": "simplicity-2",
+      "severity": "low",
+      "file": "sources/pool.move",
+      "line": 35,
+      "title": "SELECTION_HOME/SELECTION_AWAY re-declared in pool, duplicating betting's source of truth",
+      "detail": "pool.move:35-36 redeclares `SELECTION_HOME` and `SELECTION_AWAY` with a comment admitting they 'mirror the betting module's constants'. betting.move:21-25 already owns these (and exposes selection_home()/selection_away()/selection_draw() accessors). The duplicated literals are used in assert_valid_winners (line 281) and auto_populate_from_bracket (line 365). A future change to the selection encoding now has two definitions that can drift, and the winner-validity bound `<= SELECTION_AWAY` is silently coupled to betting's encoding without a shared constant.",
+      "suggested_fix": "Promote the selection constants (or just the public accessors) to a single owner module (the root world_cup_pool module already holds shared constants per the spec) and have both pool and betting read from there, eliminating the mirrored copies."
+    },
+    {
+      "id": "simplicity-3",
+      "severity": "low",
+      "file": "sources/pool.move",
+      "line": 507,
+      "title": "Exploratory thinking-out-loud comment block left in production conclude()",
+      "detail": "conclude() carries an 11-line comment (lines 507-514) that reads as the author's reasoning notes: 'Actually, looking at T-035... Let's assign sequential rank... For ties: same rank...'. It narrates uncertainty and references test ids rather than documenting the final behaviour. This is dead commentary that increases the function's apparent complexity and will mislead a maintainer about whether the tie-rank handling is settled.",
+      "suggested_fix": "Replace the block with a one-line statement of the actual ranking rule (e.g. 'Standard competition rank: ties share the lower rank; next distinct score jumps to its sorted position+1.') and drop the test-id narration."
+    },
+    {
+      "id": "simplicity-4",
+      "severity": "low",
+      "file": "sources/pool.move",
+      "line": 405,
+      "title": "Inline seeding loop in submit_group_results does too much; hard-codes 2-slots-per-match unrolling",
+      "detail": "submit_group_results contains an inline 16-line loop (lines 405-420) that walks next_matches and manually unrolls two `set_slot(..., 0, ...)` / `set_slot(..., 1, ...)` writes with duplicated `if (si < seeding.length())` guards. This couples the group-submit function to the assumption that every match has exactly two slots and silently no-ops when seeding runs short, mixing seeding-population concern into the result-submission flow. By contrast the knockout path cleanly delegates to auto_populate_from_bracket (line 448). The asymmetry makes the group path the harder of the two to read and to verify against AC-007.",
+      "suggested_fix": "Extract a `populate_slots_from_seeding(pool, next_matches, &seeding)` helper mirroring auto_populate_from_bracket, replacing the duplicated home/away guard pair with a single loop over the two slots. Keeps submit_group_results at the same abstraction level as submit_knockout_results."
+    },
+    {
+      "id": "simplicity-5",
+      "severity": "low",
+      "file": "sources/pool.move",
+      "line": 457,
+      "title": "populated_slot aborts with magic code 0 instead of a named error constant",
+      "detail": "populated_slot uses `assert!(team != competition::no_team(), 0)` — a bare `0` where every other abort in this module (and the spec's idiom guidance) uses a named EXxx constant. A `0` abort code is indistinguishable from an arithmetic/default failure and is the one inconsistency in an otherwise disciplined error-code scheme (EWrongCap..ENothingToClaim, lines 40-62).",
+      "suggested_fix": "Add a named constant (e.g. ESlotNotPopulated) and use it here, matching the rest of the module."
+    },
+    {
+      "id": "simplicity-6",
+      "severity": "info",
+      "file": "sources/pool.move",
+      "line": 481,
+      "title": "claimable shares and ranks stored in ParticipantRecord rather than recomputed on claim",
+      "detail": "conclude() materialises score/rank/claimable/claimed into a payouts Table (lines 533-544), duplicating data already derivable from scores + distribution + pot at claim time. This is a deliberate and reasonable trade (claim becomes O(1), shares are frozen at conclusion so dust/tie math can't shift) and matches the spec's claim-based design, so it is not a defect. Noted only because it is the largest piece of state duplication in the cycle: `score` in ParticipantRecord mirrors the `scores` Table, and `rank`/`claimable` are pure functions of the points snapshot. If a future reviewer flags redundant state, this is the intentional instance.",
+      "suggested_fix": "No change required. If trimming state later, `score` could be dropped from ParticipantRecord (read from the scores table) since standings only need rank+claimable; keep claimable/claimed materialised for the O(1) claim and dust-stability guarantees."
+    }
+  ],
+  "summary": "Implementation is clean and idiomatic; 46/46 tests green. No critical or high simplicity issues. One medium: the descending insertion sort is duplicated verbatim between scoring::allocate and pool::conclude, so rank and share ordering are computed twice from the same data and must be kept in lockstep. Remaining items are low/info: selection constants mirrored across pool/betting, an exploratory comment block left in conclude(), an inline unrolled seeding loop that does more than its knockout counterpart, a magic `0` abort code in populated_slot, and an (intentional) note on ParticipantRecord state duplication.",
+  "verdict": "pass"
+}

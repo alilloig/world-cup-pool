@@ -1,0 +1,19 @@
+{
+  "cycle": "C2",
+  "fixes": [
+    "record_bet public(package)",
+    "place_bet competition binding",
+    "register config-freeze",
+    "window underflow",
+    "version-guard applied"
+  ],
+  "tests_added": [
+    "betting_tests::place_bet_foreign_competition_rejected",
+    "pool_tests::set_fee_after_registration_rejected",
+    "pool_tests::set_distribution_after_registration_rejected"
+  ],
+  "final": "25 passed / 0 failed",
+  "warnings": 0,
+  "lsp_clean": true,
+  "timestamp": "2026-06-04T08:36:09Z"
+}

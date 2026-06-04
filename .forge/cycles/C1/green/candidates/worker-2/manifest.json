@@ -1,0 +1,13 @@
+{
+  "worker": 2,
+  "target_files": [
+    "sources/competition.move",
+    "sources/pool.move",
+    "sources/world_cup_pool.move",
+    "Move.toml",
+    "tests/competition_tests.move",
+    "tests/pool_tests.move"
+  ],
+  "lines_changed": 24,
+  "blocked": false
+}
