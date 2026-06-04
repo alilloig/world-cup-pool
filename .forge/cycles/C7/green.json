@@ -1,0 +1,53 @@
+{
+  "cycle": "C7",
+  "step": "green-integration",
+  "selectedWorker": "worker-3",
+  "selectionRationale": [
+    "Both worker-2 and worker-3 self-verified with tsc --noEmit exit 0 under the strict tsconfig; worker-1 only reasoned about types and was consulted for ideas (its WIRING.md corroborated all API decisions).",
+    "worker-3 reads existing bets with a TWO-PASS simulate (has_bet for all matches, then bet_selection only for matches that returned true). This is strictly more correct than worker-2's single-PTB approach: pool::bet_selection<T> ABORTS (table borrow) when no bet exists, so batching has_bet+bet_selection in one PTB lets one aborting command kill the whole simulation and lose the has_bet results too. worker-3 avoids that.",
+    "worker-3's devInspect calls (fetchViewerScore, fetchExistingBets) call tx.setSender(normalizeSuiAddress(who)) before simulateTransaction; worker-2 omits setSender on the score read, which can fail gas/input resolution at simulate time.",
+    "worker-3 gates the score read on `registered` (score_of borrows the scores table and aborts for a non-registered address); worker-2 reads score for ANY connected account (caught, but a wasted aborting round-trip).",
+    "worker-3 uses official utils SUI_CLOCK_OBJECT_ID and normalizeSuiAddress from @mysten/sui/utils, matching the C6 sui.ts idiom (which already uses normalizeSuiAddress); worker-2 hardcodes '0x6'.",
+    "worker-3's betDisabledReason resolves a single reason in the exact on-chain abort precedence: pool-inactive -> unregistered -> already-bet -> round-locked (round not OPEN) -> window-closed, mirroring place_bet's assert order (ENotRegistered -> EAlreadyBet -> ERoundLocked -> EWindowClosed). Richer per-reason hints and a read-only existing-pick display in BetForm.",
+    "worker-3 ticks a live `nowMs` (15s interval) so window-close transitions flip controls to disabled without a manual reload; gracefully degrades every chain read to a safe default (available:false / empty map / null) matching fetchPoolState discipline.",
+    "Exact-fee split off tx.gas (tx.splitCoins(tx.gas,[tx.pure.u64(entryFeeMist)])) in buildRegisterTx for pool::register's `payment.value()==entry_fee` (EWrongFee) guard — present and correct in both; worker-3 selected on the totality above."
+  ],
+  "signingApiVerified": {
+    "hook": "useDAppKit().signAndExecuteTransaction({ transaction })",
+    "resultType": "TransactionResultWithEffects (discriminated union on $kind; checked via result.FailedTransaction truthiness, success reads result.Transaction.digest, error reads result.FailedTransaction.status.error?.message)",
+    "devInspect": "client.core.simulateTransaction({ transaction, checksEnabled:false, include:{ commandResults:true } }); decode res.commandResults[i].returnValues[0].bcs (Uint8Array) with bcs.U64/U8/Bool",
+    "verifiedAgainst": "@mysten/dapp-kit-core@1.3.2 + @mysten/dapp-kit-react@2.0.3 + @mysten/sui@2.17.0 installed .d.mts (client/types.d.mts TransactionResult / ExecutionStatus / ExecutionError / CommandResult.returnValues[].bcs)"
+  },
+  "filesPromoted": [
+    "frontend/src/lib/tx.ts",
+    "frontend/src/lib/competition.ts",
+    "frontend/src/components/RegisterButton.tsx",
+    "frontend/src/components/MatchList.tsx",
+    "frontend/src/components/BetForm.tsx",
+    "frontend/src/components/PoolView.tsx"
+  ],
+  "graftedFiles": [],
+  "wiringEdits": "None beyond replacing PoolView.tsx. AppShell.tsx already renders <PoolView/> inside the Providers tree, and page.tsx mounts AppShell via next/dynamic ssr:false. sui.ts, dapp-kit.ts, providers.tsx, layout.tsx, page.tsx left untouched per integration_notes.",
+  "fixesDuringIntegration": "None. tsc and pnpm build both passed exit 0 on first try after promotion; no type weakening (no any / @ts-ignore) introduced.",
+  "gate": {
+    "tsc": { "command": "npx tsc --noEmit", "exit": 0 },
+    "build": {
+      "command": "pnpm build",
+      "exit": 0,
+      "tail": [
+        "> next build",
+        "   ▲ Next.js 15.5.19",
+        "   Creating an optimized production build ...",
+        " ✓ Compiled successfully in 1323ms",
+        "   Linting and checking validity of types ...",
+        " ✓ Generating static pages (4/4)",
+        "Route (app)                                 Size  First Load JS",
+        "┌ ○ /                                    1.32 kB         104 kB",
+        "└ ○ /_not-found                            992 B         103 kB",
+        "+ First Load JS shared by all             102 kB",
+        "○  (Static)  prerendered as static content"
+      ]
+    }
+  },
+  "status": "pass"
+}

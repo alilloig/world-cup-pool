@@ -1,29 +1,26 @@
 'use client';
 
 import { useCurrentAccount, useCurrentClient } from '@mysten/dapp-kit-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
+import { MatchList } from '@/components/MatchList';
+import { RegisterButton } from '@/components/RegisterButton';
 import deployment from '@/config/deployment.json';
 import {
   currentRoundStatus,
   fetchPoolState,
   formatMist,
   isRegistered,
+  roundStatusLabel,
   stateLabel,
   type PoolState,
 } from '@/lib/sui';
+import { fetchViewerScore } from '@/lib/tx';
 
 type LoadState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; pool: PoolState };
-
-const roundStatusLabel: Record<string, string> = {
-  CONFIGURING: 'Not started (pool is being configured)',
-  LOCKED: 'Locked',
-  OPEN: 'Open',
-  RESOLVED: 'Resolved',
-};
 
 /** Render the basis-point prize split as a human percentage string (50% / 30% / 20%). */
 function formatDistribution(bps: number[]): string {
@@ -35,8 +32,11 @@ export function PoolView() {
   const client = useCurrentClient();
   const account = useCurrentAccount();
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  // Viewer per-participant score, read via devInspect of pool::score_of<T>.
+  // `undefined` = not yet read / not applicable; `null` = read failed.
+  const [score, setScore] = useState<bigint | null | undefined>(undefined);
 
-  useEffect(() => {
+  const loadPool = useCallback(() => {
     let cancelled = false;
     setState({ status: 'loading' });
     fetchPoolState(client)
@@ -59,6 +59,33 @@ export function PoolView() {
     };
   }, [client]);
 
+  useEffect(() => loadPool(), [loadPool]);
+
+  const registered =
+    state.status === 'ready' && account
+      ? isRegistered(state.pool, account.address)
+      : false;
+
+  // Read the viewer's score from chain once registered (degrades gracefully).
+  useEffect(() => {
+    if (!account || !registered) {
+      setScore(undefined);
+      return;
+    }
+    let cancelled = false;
+    setScore(undefined);
+    fetchViewerScore(client, account.address)
+      .then((value) => {
+        if (!cancelled) setScore(value);
+      })
+      .catch(() => {
+        if (!cancelled) setScore(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, account, registered]);
+
   if (state.status === 'loading') {
     return <p className="muted">Loading pool from chain…</p>;
   }
@@ -74,55 +101,71 @@ export function PoolView() {
 
   const { pool } = state;
   const status = currentRoundStatus(pool);
-  const registered = account ? isRegistered(pool, account.address) : false;
 
   return (
-    <section className="card">
-      <h2>Demo Pool</h2>
-      <dl className="grid">
-        <dt>Lifecycle</dt>
-        <dd>{stateLabel(pool.state)}</dd>
+    <>
+      <section className="card">
+        <h2>Demo Pool</h2>
+        <dl className="grid">
+          <dt>Lifecycle</dt>
+          <dd>{stateLabel(pool.state)}</dd>
 
-        <dt>Round status</dt>
-        <dd>{roundStatusLabel[status] ?? status}</dd>
+          <dt>Round status</dt>
+          <dd>{roundStatusLabel(status)}</dd>
 
-        <dt>Round</dt>
-        <dd>
-          {pool.currentRound} / {pool.totalRounds}
-        </dd>
+          <dt>Round</dt>
+          <dd>
+            {pool.currentRound} / {pool.totalRounds}
+          </dd>
 
-        <dt>Entry fee</dt>
-        <dd>{formatMist(pool.entryFeeMist)} SUI</dd>
+          <dt>Entry fee</dt>
+          <dd>{formatMist(pool.entryFeeMist)} SUI</dd>
 
-        <dt>Pot</dt>
-        <dd>{formatMist(pool.potMist)} SUI</dd>
+          <dt>Pot</dt>
+          <dd>{formatMist(pool.potMist)} SUI</dd>
 
-        <dt>Prize split</dt>
-        <dd>{formatDistribution(pool.distributionBps)}</dd>
+          <dt>Prize split</dt>
+          <dd>{formatDistribution(pool.distributionBps)}</dd>
 
-        <dt>Participants</dt>
-        <dd>{pool.participantCount}</dd>
-      </dl>
+          <dt>Participants</dt>
+          <dd>{pool.participantCount}</dd>
+        </dl>
 
-      <h3>Your status</h3>
-      {account ? (
-        <p>
-          {registered ? (
-            <span className="ok">Registered in this pool.</span>
-          ) : (
-            <span className="muted">Connected, not registered yet.</span>
-          )}
-          {/* Score is table-backed (scores: Table&lt;address,u64&gt;) and needs a
-              devInspect read — wired in a later cycle (C7/C8). */}
+        <h3>Your status</h3>
+        {account ? (
+          <div>
+            <p>
+              {registered ? (
+                <span className="ok">Registered in this pool.</span>
+              ) : (
+                <span className="muted">Connected, not registered yet.</span>
+              )}
+            </p>
+            {registered ? (
+              <p>
+                Your score:{' '}
+                {score === undefined ? (
+                  <span className="muted">reading…</span>
+                ) : score === null ? (
+                  <span className="muted">unavailable</span>
+                ) : (
+                  <span className="ok">{score.toString()}</span>
+                )}
+              </p>
+            ) : null}
+            <RegisterButton pool={pool} onRegistered={loadPool} />
+          </div>
+        ) : (
+          <p className="muted">Connect a wallet to see your registration status.</p>
+        )}
+
+        <p className="footnote muted">
+          Pool {deployment.poolId.slice(0, 10)}… · package {deployment.packageId.slice(0, 10)}…
+          · network {deployment.network}
         </p>
-      ) : (
-        <p className="muted">Connect a wallet to see your registration status.</p>
-      )}
+      </section>
 
-      <p className="footnote muted">
-        Pool {deployment.poolId.slice(0, 10)}… · package {deployment.packageId.slice(0, 10)}… ·
-        network {deployment.network}
-      </p>
-    </section>
+      <MatchList pool={pool} />
+    </>
   );
 }

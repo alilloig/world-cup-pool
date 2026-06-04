@@ -1,0 +1,67 @@
+{
+  "reviewer": "simplicity",
+  "model": "opus",
+  "findings": [
+    {
+      "severity": "medium",
+      "file": "frontend/src/lib/tx.ts",
+      "line": "37-45",
+      "title": "Dead exported constant BET_ABORT",
+      "detail": "BET_ABORT is exported and given a full doc comment but is never imported or read anywhere in src/ (grep confirms zero non-definition references). The same abort codes are already documented in prose comments in tx.ts, MatchList.tsx and integration_notes.md, and the disabled-control UI keys off the BetDisabledReason string union, not these numbers. The object is pure scaffolding.",
+      "why": "Unused exports are a maintenance tax: they imply a consumer that doesn't exist, invite drift between the constant and the real on-chain codes, and make a reader hunt for where the numbers matter. Suggested simplification: delete the BET_ABORT export entirely (keep the abort-code list as a comment if parity documentation is wanted), since nothing maps a thrown abort code back to UI today.",
+      "status": "resolved",
+      "resolution": "Deleted the dead BET_ABORT export from tx.ts; folded the abort-code list (100-106) into the adjacent prose doc comment so parity documentation is preserved without an unused export."
+    },
+    {
+      "severity": "medium",
+      "file": "frontend/src/lib/competition.ts",
+      "line": "47-62",
+      "title": "asBigInt / asNumber duplicated verbatim from sui.ts",
+      "detail": "competition.ts redefines asBigInt (47-56) and asNumber (59-62) with byte-identical bodies to sui.ts:55-73. asBool/asRecord/decodeName are genuinely new and competition-specific, but the two numeric coercers are copy-paste. The doc comment even says 'Mirrors sui.ts's asBigInt', acknowledging the duplication.",
+      "why": "Two copies of the gRPC-shape-tolerance logic mean a future fix to the json-projection quirk (the whole reason these coercers exist) has to be applied in two places or silently diverges. Suggested simplification: extract asBigInt/asNumber (and ideally asAddress) into a small shared module e.g. lib/json.ts and import from both sui.ts and competition.ts. This is the single highest-value dedup in the C7 delta.",
+      "status": "resolved",
+      "resolution": "Extracted asBigInt/asNumber verbatim into new frontend/src/lib/json.ts and imported them from both sui.ts and competition.ts; removed both local copies. Shape-tolerant semantics unchanged (the gRPC json-projection fix is preserved exactly). asAddress left in sui.ts (only consumer)."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/components/MatchList.tsx",
+      "line": "59-63",
+      "title": "Round-status label map duplicated between MatchList and PoolView",
+      "detail": "MatchList.ROUND_STATUS_LABEL ({LOCKED:'Locked',OPEN:'Open',RESOLVED:'Resolved'}) duplicates the LOCKED/OPEN/RESOLVED rows of PoolView.roundStatusLabel (PoolView.tsx:24-29). Both convert the same RoundStatus union to the same human strings; PoolView's map only additionally carries the CONFIGURING row.",
+      "why": "The RoundStatus->label mapping is the kind of thing that should be expressed once so the two views never disagree on casing/wording. Suggested simplification: add a roundStatusLabel(status) helper (or an exported ROUND_STATUS_LABEL record) to sui.ts alongside stateLabel/roundStatus, and have both components consume it. PoolView can fold its CONFIGURING case into the shared helper or keep a thin wrapper.",
+      "status": "resolved",
+      "resolution": "Added an exported roundStatusLabel(status: RoundStatus | 'CONFIGURING') helper to sui.ts (backed by a single ROUND_STATUS_LABEL record incl. the CONFIGURING row) and consumed it from both MatchList and PoolView; deleted both local label maps."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/components/BetForm.tsx",
+      "line": "41-65",
+      "title": "Selection labels spelled three times (GROUP_OPTIONS, KNOCKOUT_OPTIONS, SELECTION_LABEL)",
+      "detail": "The strings 'Home'/'Draw'/'Away' are written across three structures: GROUP_OPTIONS, KNOCKOUT_OPTIONS, and SELECTION_LABEL. KNOCKOUT_OPTIONS is just GROUP_OPTIONS minus the draw row.",
+      "why": "Minor, but the label of an outcome now lives in three spots; renaming 'Home' to 'Home win' means editing three places. Suggested simplification: derive everything from one source \u2014 define SELECTION_LABEL once, build GROUP_OPTIONS from it, and KNOCKOUT_OPTIONS = GROUP_OPTIONS.filter(o => o.value !== SELECTION_DRAW). Keeps the three views provably consistent.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/lib/competition.ts",
+      "line": "32",
+      "title": "teamNames surfaced on CompetitionData but never consumed externally",
+      "detail": "CompetitionData.teamNames is populated and exposed publicly, but no consumer reads it \u2014 it is only used internally by parseCompetitionJson's slotName closure to resolve homeName/awayName, which are the fields components actually render. grep shows teamNames referenced only within competition.ts.",
+      "why": "Exposing internal scaffolding on the public result type implies a consumer that doesn't exist and slightly widens the surface a maintainer must reason about. Suggested simplification: drop teamNames from the CompetitionData interface (keep the local teamNames array inside parseCompetitionJson). If a later cycle needs it, re-add then. Low priority \u2014 harmless, just over-exposed.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/components/MatchList.tsx",
+      "line": "235-249",
+      "title": "betDisabledReason args duplicate the inline RoundStatus union instead of importing it",
+      "detail": "betDisabledReason's roundStatus param is typed `'LOCKED' | 'OPEN' | 'RESOLVED'` (line 239), a re-spelling of the exported RoundStatus type already imported-adjacent from @/lib/sui. The function is otherwise a clean, single-location expression of the disabled-reason precedence (good).",
+      "why": "A literal-union copy of an existing exported type drifts if RoundStatus ever gains/loses a member. Suggested simplification: import { type RoundStatus } from '@/lib/sui' (already importing from that module) and use `roundStatus: RoundStatus`. Trivial, but keeps the one source of truth.",
+      "status": "resolved",
+      "resolution": "Imported `type RoundStatus` from @/lib/sui in MatchList and typed betDisabledReason's `roundStatus` param as `RoundStatus` instead of the inline `'LOCKED' | 'OPEN' | 'RESOLVED'` re-spelling."
+    }
+  ],
+  "summary": "C7 is well-structured and matches the C6 idiom closely: the available:false graceful-degradation pattern is consistently applied across fetchCompetition/fetchViewerScore/fetchExistingBets, the disabled-control precedence is expressed in exactly one readable place (betDisabledReason), the knockout-vs-group derivation lives once in roundIsKnockout, magic numbers (selection sentinels, 60s window lead) are named constants, and component decomposition (PoolView -> MatchList -> BetForm) threads state sensibly via callbacks. No TODOs/console.logs/dead commented code. The maintainability findings are all medium-or-below: one genuinely dead exported constant (BET_ABORT), verbatim duplication of the asBigInt/asNumber gRPC coercers between sui.ts and competition.ts (the one worth fixing), and a few small label/type-string duplications (round-status labels across two components, selection labels spelled 3x, an over-exposed teamNames field, an inline RoundStatus re-spelling). None block the cycle; the coercer dedup and BET_ABORT removal are the two highest-value cleanups."
+}

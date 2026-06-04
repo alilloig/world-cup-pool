@@ -1,0 +1,27 @@
+{
+  "reviewer": "sdk2-dappkit-idioms",
+  "model": "opus",
+  "findings": [
+    {
+      "severity": "low",
+      "file": "frontend/src/components/MatchList.tsx",
+      "line": 113,
+      "title": "openMatchIdxs useMemo yields a fresh array reference; bet-seeding effect depends on it",
+      "detail": "`openMatchIdxs` is a useMemo keyed on [state, pool.currentRound] that returns a newly-constructed array on every recompute, and the bet-seeding useEffect (line 120) lists it as a dependency. Because `state` only changes reference on genuine load-state transitions, this does not loop in practice \u2014 but the effect re-runs whenever `state` changes for any reason (e.g. loading->ready), which is the intended behavior here. Optional tightening: depend on a content-derived key (e.g. openMatchIdxs.join(',')) if future edits make `state` churn. Not a correctness bug today.",
+      "why": "React effect-dependency hygiene; flagged for completeness, no functional impact at current call sites.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/components/RegisterButton.tsx",
+      "line": 56,
+      "title": "Optional chaining on a definitely-present error is harmless but slightly misleading",
+      "detail": "`result.FailedTransaction.status.error?.message` uses `?.` on `error`, but per the installed types (@mysten/sui ExecutionStatus union: when success:false, error is a non-null ExecutionError with message:string) the `error` is guaranteed present on the FailedTransaction branch. The `?.` plus `?? 'fallback'` is defensively correct and matches the dapp-kit doc example verbatim \u2014 keep as-is. Same pattern in BetForm.tsx:120. No change required; noted only to confirm the discriminated-union access was verified against types.",
+      "why": "Confirms FailedTransaction/Transaction union is handled per docs; documents that the access is type-safe.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    }
+  ],
+  "summary": "PASS on SDK 2.0 + dapp-kit-react 2.0 idioms. Signing uses the correct 2.0 path: useDAppKit().signAndExecuteTransaction({ transaction }) with the FailedTransaction/Transaction discriminated union handled exactly as the dapp-kit doc prescribes (result.FailedTransaction.status.error?.message / result.Transaction.digest) \u2014 verified against TransactionResultWithEffects in dapp-kit-core types and ExecutionStatus/Transaction in @mysten/sui types. No removed React-Query useSignAndExecuteTransaction, no @tanstack/react-query, no 1.x SuiClient/JsonRpcProvider, no devInspectTransactionBlock anywhere. useCurrentAccount (returns UiWalletAccount|null) and useCurrentClient (returns the registered SuiGrpcClient) are used correctly with proper null handling. Transaction is imported from @mysten/sui/transactions; pure builders are typed 2.0 form (tx.pure.u64(bigint)/u8(number)/address(string), never untyped tx.pure(value)); tx.object(id), tx.splitCoins(tx.gas,[amount]), tx.setSender(addr) all match installed signatures. devInspect is done the 2.0 way via client.core.simulateTransaction({ transaction, checksEnabled:false, include:{ commandResults:true } }) with BCS decode of returnValues[].bcs (Uint8Array) through bcs.U64/U8/Bool.parse \u2014 all matching SimulateTransactionOptions/CommandResult/CommandOutput types. getObject uses include:{ json:true } with the documented shape-varies caveat handled by tolerant coercion helpers. SUI_CLOCK_OBJECT_ID and normalizeSuiAddress are imported from @mysten/sui/utils. React/Next idioms are clean: 'use client' on all hook components, ssr:false dynamic import for the wallet/gRPC shell (correct SSR-hazard mitigation), list keys present, sane effect cleanup with cancelled flags. tsc --noEmit passes clean. Two low/informational notes only; zero critical/high/medium findings."
+}

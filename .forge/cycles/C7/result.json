@@ -1,0 +1,22 @@
+{
+  "cycle": "C7",
+  "status": "pass",
+  "ac": ["AC-004", "AC-005", "AC-006", "AC-012"],
+  "deliverable": "Frontend register + bet flows (SDK 2.0 / @mysten/dapp-kit-react): pool::register<T> exact entry-fee split, betting::place_bet<T>, on-chain-precedence disabled controls, plus devInspect reads (viewer score via score_of<T>, existing bets via two-pass has_bet/bet_selection)",
+  "selected_worker": "worker-3",
+  "verification_cmd": "cd frontend && pnpm build",
+  "verification": { "pnpm_build": "exit 0", "tsc_noemit": "exit 0" },
+  "review_clusters": { "critical": 0, "high": 0, "medium": 0, "low": 0 },
+  "review_clusters_pre_remediation": { "critical": 0, "high": 0, "medium": 3, "low": 18 },
+  "resolved_clusters": [
+    "tx-builder-input-range-validation (SEC-3, medium)",
+    "dead-BET_ABORT-export (SIM-1, medium)",
+    "grpc-coercer-duplication sui.ts<->competition.ts (SIM-2, medium)",
+    "RoundStatus label/type duplication across views (SIM-3+SIM-6, low)"
+  ],
+  "accepted_findings": 16,
+  "deferred": ["round resolution / scoring-write flows (C8)", "pot distribution / payout signing flows (C8)"],
+  "reviewers": [ {"dimension":"correctness","model":"opus"}, {"dimension":"simplicity","model":"opus"}, {"dimension":"security","model":"opus"}, {"dimension":"sdk2-dappkit-idioms","model":"opus"} ],
+  "files": ["frontend/src/lib/tx.ts","frontend/src/lib/competition.ts","frontend/src/lib/json.ts","frontend/src/lib/sui.ts","frontend/src/components/RegisterButton.tsx","frontend/src/components/MatchList.tsx","frontend/src/components/BetForm.tsx","frontend/src/components/PoolView.tsx"],
+  "started_at": "2026-06-04T11:08:13.131Z"
+}

@@ -2,6 +2,7 @@ import type { SuiGrpcClient } from '@mysten/sui/grpc';
 import { normalizeSuiAddress } from '@mysten/sui/utils';
 
 import deployment from '@/config/deployment.json';
+import { asBigInt, asNumber } from '@/lib/json';
 
 /** Pool lifecycle states (sources/pool.move `STATE_*`). */
 export const POOL_STATE = {
@@ -44,33 +45,6 @@ export interface PoolState {
 export type PoolStateResult =
   | { available: true; pool: PoolState }
   | { available: false; reason: string };
-
-/**
- * Coerce a value that may be a bare number/string OR a single-field wrapper
- * (`{ value: ... }`) into a bigint. The gRPC `json` projection is documented to
- * vary by transport — gRPC may flatten `Balance<T>` / single-field wrappers
- * while JSON-RPC nests them; the flattening is NOT documented for gRPC — so we
- * accept either shape and never throw (COR-1 / IDM-1). Defaults to 0n.
- */
-function asBigInt(v: unknown): bigint {
-  if (typeof v === 'bigint') return v;
-  if (typeof v === 'number' && Number.isFinite(v)) return BigInt(Math.trunc(v));
-  if (typeof v === 'string' && /^-?\d+$/.test(v.trim())) return BigInt(v.trim());
-  if (v && typeof v === 'object') {
-    const wrapped = (v as Record<string, unknown>).value;
-    if (wrapped !== undefined && wrapped !== v) return asBigInt(wrapped);
-  }
-  return 0n;
-}
-
-/**
- * Coerce a value that may be a bare number/string (or a `{ value: ... }`
- * wrapper) into a finite number. Defaults to 0.
- */
-function asNumber(v: unknown): number {
-  const n = Number(asBigInt(v));
-  return Number.isFinite(n) ? n : 0;
-}
 
 /**
  * Coerce a value that may be a bare `"0x.."` string OR an object wrapper
@@ -117,6 +91,23 @@ export function roundStatus(state: number, currentRound: number, roundIdx: numbe
   if (roundIdx < currentRound) return 'RESOLVED';
   if (roundIdx === currentRound) return 'OPEN';
   return 'LOCKED';
+}
+
+/**
+ * Human label for a derived round status (or the `CONFIGURING` pseudo-status the
+ * pool surfaces before activation). Single source of truth shared by the pool
+ * headline (`PoolView`) and the per-round match list (`MatchList`).
+ */
+const ROUND_STATUS_LABEL: Record<RoundStatus | 'CONFIGURING', string> = {
+  CONFIGURING: 'Not started (pool is being configured)',
+  LOCKED: 'Locked',
+  OPEN: 'Open',
+  RESOLVED: 'Resolved',
+};
+
+/** Human label for a round status; falls back to the raw status string. */
+export function roundStatusLabel(status: RoundStatus | 'CONFIGURING'): string {
+  return ROUND_STATUS_LABEL[status] ?? status;
 }
 
 /** Human label for the pool's overall lifecycle state. */

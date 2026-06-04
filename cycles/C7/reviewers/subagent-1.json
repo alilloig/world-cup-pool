@@ -1,0 +1,57 @@
+{
+  "reviewer": "correctness",
+  "model": "opus",
+  "findings": [
+    {
+      "severity": "low",
+      "file": "frontend/src/components/MatchList.tsx",
+      "line": "38-46",
+      "title": "windowClosed treats a round with no matches as CLOSED, opposite of on-chain",
+      "detail": "windowClosed() returns true (window closed) when earliestKickoffMs() is null, i.e. when the round has no scheduled matches. On-chain, betting::earliest_kickoff_in_round returns std::u64::max_value!() for an empty round, so the guard `now + 60_000 < max` evaluates TRUE -> the window is OPEN on-chain. The UI thus disables what the chain would permit. This is currently unreachable because a round with zero matches renders no BetForm rows (grouped.get(roundIdx) is empty), so no control is ever shown for such a round. Harmless for the FIFA-2026 deployment (every round has matches), but the comment 'not-yet-open -> closed' inverts the actual on-chain semantics and would mislead a future maintainer.",
+      "why": "Mismatch between the documented mirror ('mirroring the on-chain guard') and the real Move behaviour; only saved from being a UX bug by the empty-round-renders-nothing path.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/components/MatchList.tsx",
+      "line": "108-111",
+      "title": "15s clock tick can leave the bet control enabled up to ~15s past the true window close",
+      "detail": "The 'now' state ticks every 15_000ms. windowClosed() compares now + 60_000 >= earliestKickoff with this throttled now, so between ticks the control can remain enabled for up to ~15s after the real close instant. The on-chain place_bet (clock.timestamp_ms() + 60_000 < first_kickoff, EWindowClosed) is the authoritative backstop and will abort the late submit, so no invalid bet lands \u2014 but the UI gives a brief false-enabled window before the user discovers the abort. Acceptable for the demo gate; flagging because the disabled-control rules are 'the heart of C7'.",
+      "why": "Disabled-control parity is slightly loose at the boundary; chain guard prevents an actual bad bet, so impact is cosmetic/UX rather than correctness-of-funds.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/lib/tx.ts",
+      "line": "204-251",
+      "title": "Partial existing-bets read leaves hasBet=true with selection=null (no pick shown)",
+      "detail": "fetchExistingBets runs the has_bet pass and the bet_selection pass inside one try. If the first simulate succeeds (populating hasBet=true entries) but the second simulate throws, the outer catch returns the partially-populated map: matches keep hasBet=true but selection stays null. MatchList then disables that match with 'already-bet' (correct) but BetForm's read-only branch is gated on settledSelection !== null, so the existing pick is not surfaced \u2014 the user sees a disabled control with no shown pick. This is graceful (no crash, no double-bet) and the chain guard still enforces one-bet-per-match, so it is a minor display degradation, not a correctness failure.",
+      "why": "Matches the stated 'never throw' discipline; only the optional 'show existing pick' affordance degrades, never the safety-critical disable.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/lib/tx.ts",
+      "line": "131-158",
+      "title": "fetchViewerScore relies on score_of returning 0 for non-registered; UI gating is what makes the displayed value meaningful",
+      "detail": "pool::score_of (sources/pool.move:494) does NOT abort when `who` is unregistered \u2014 it returns 0 via the `!p.scores.contains(who)` guard. fetchViewerScore therefore always decodes a u64 and never errors on an unregistered address. Correctness depends entirely on the caller (PoolView line 76-93) gating the read behind `registered`, which it does. No bug, but worth noting that the 'gated on registered' guarantee lives in PoolView, not in fetchViewerScore \u2014 calling fetchViewerScore on an unregistered viewer would silently show a real-looking '0' rather than 'unavailable'.",
+      "why": "The AC-012 read is correct as wired, but the gating invariant is implicit; documenting it prevents a future caller from displaying a misleading 0.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/lib/tx.ts",
+      "line": "246",
+      "title": "Selection narrowing accepts only 0/1/2 \u2014 correct, but defensively drops a hypothetical out-of-range u8",
+      "detail": "In fetchExistingBets the decoded bet_selection u8 is only stored when sel === 0 || 1 || 2. On-chain place_bet asserts selection <= SELECTION_AWAY (EInvalidSelection) before record_bet, so a stored selection is always in {0,1,2} and this guard never drops a real value. The narrowing is the correct way to satisfy the Selection union type; noting only that it silently yields selection=null for an (impossible) out-of-range byte, which would again show a disabled control without a pick. No action needed.",
+      "why": "Confirms the BCS u8 decode and the Selection type narrowing are consistent with the on-chain sentinel range; included as a verified non-issue.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    }
+  ],
+  "summary": "CORRECTNESS: PASS, no critical/high/medium findings. Verified against Move source: buildRegisterTx splits EXACTLY entryFeeMist off tx.gas (tx.pure.u64) and calls pool::register<T> with [tx.object(pool), feeCoin] in the right order (AC-004). buildPlaceBetTx targets betting::place_bet<T> with arguments [pool(&mut), competition(frozen), pure.u64(matchIdx), pure.u8(selection), Clock 0x6] in the exact on-chain order (AC-005/006). Selection encoding home/draw/away = 0/1/2 matches betting::selection_* sentinels; knockout matches omit Draw (mirrors EDrawOnKnockout) with a defensive guard in handleSubmit. Window-close uses now + 60_000 >= earliestKickoff additively, mirroring betting.move:112 (WINDOW_CLOSE_LEAD_MS=60_000) and avoiding the u64 underflow the same way. betDisabledReason precedence (pool-inactive -> unregistered -> already-bet -> round-locked -> window-closed) matches the on-chain abort ordering. devInspect reads use client.core.simulateTransaction with checksEnabled:false (required for non-entry public funs), setSender applied, decode via bcs.U64/U8/Bool.parse(returnValues[0].bcs) per the SDK 2.0 core docs; bet_selection is only decoded for matches where has_bet returned true. React effects are cancellation-guarded and dependency-correct (no stale closures/races observed). signAndExecuteTransaction result handling (result.FailedTransaction / result.Transaction.digest) matches dapp-kit-react 2.0 docs. Graceful degradation never throws. `cd frontend && pnpm build` exits 0 with strict TS. The 5 findings are all LOW: an inverted (but unreachable) empty-round window semantic, a 15s tick boundary slack backed by the chain guard, partial-read pick-not-shown degradation, and two verified non-issues about score_of/selection narrowing."
+}

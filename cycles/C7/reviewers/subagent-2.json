@@ -1,0 +1,87 @@
+{
+  "reviewer": "security",
+  "model": "opus",
+  "findings": [
+    {
+      "severity": "low",
+      "file": "frontend/src/lib/tx.ts",
+      "line": 70,
+      "title": "Entry-fee split is exact and bounded \u2014 no wallet-drain vector (positive verification)",
+      "detail": "buildRegisterTx does `tx.splitCoins(tx.gas, [tx.pure.u64(entryFeeMist)])` and passes ONLY the split child coin to `pool::register`, never `tx.gas` itself. The split amount is the exact `entryFeeMist` value, which at the call site (RegisterButton.tsx:50) is `pool.entryFeeMist` \u2014 the on-chain-read PoolState value, not attacker-controllable free-text. On-chain `pool::register` (sources/pool.move:246) asserts `payment.value() == pool.entry_fee` (EWrongFee), so even a tampered amount cannot escrow more than entry_fee; the gas coin's remainder stays with the signer. No path transfers more than intended.",
+      "why": "This is the single highest-impact fund-loss vector for a register flow (paying the whole gas coin / an unbounded amount). It is implemented correctly and double-guarded by the chain. Logged as low/positive so the consolidator can confirm the critical AC-004 invariant was checked against source, not assumed.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/lib/tx.ts",
+      "line": 71,
+      "title": "moveCall target / object IDs / coinType sourced only from trusted deployment.json \u2014 no target-string injection",
+      "detail": "Every `target` template string interpolates `packageId` (and `pool`/`betting` literal module+function), and every `tx.object(...)`/`typeArguments` argument is fed from `deployment.json` (packageId, poolId, competitionId, pool.coinType) \u2014 a bundled, build-time constant \u2014 or from the bigint/number args threaded down from PoolState. No user-entered string, URL param, or on-chain-projected string is ever concatenated into a moveCall target or type tag. `fetchViewerScore`/`fetchExistingBets` likewise build their targets from `deployment.*` constants only. There is no `${userInput}` injection surface into the call target.",
+      "why": "A frontend that let attacker-controlled text into the moveCall `target` or `typeArguments` could trick a user into signing a call to an arbitrary module/function. Verified that this cannot happen here; reserve as a low positive so a reviewer doesn't re-flag it as a risk.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    },
+    {
+      "severity": "medium",
+      "file": "frontend/src/lib/tx.ts",
+      "line": 113,
+      "title": "selection passed to tx.pure.u8 / matchIdx to tx.pure.u64 are not range-validated before BCS encode",
+      "detail": "buildPlaceBetTx receives `selection: number` and `matchIdx: number | bigint` and forwards them straight to `tx.pure.u8(selection)` / `tx.pure.u64(BigInt(matchIdx))` with no bounds check. In the wired UI the only producers are the SELECTION_* constants (0/1/2) and competition match indices, so values are always legal in practice. A value >255 / <0 (or a negative matchIdx) would throw inside the BCS serializer at tx-build time, which the caller's try/catch turns into a generic 'Could not place bet' error rather than a misleading success. Worst realistic case is a confusing error string, not a fund-loss or signing-deception: the chain re-asserts `selection <= 2` (EInvalidSelection) and `EDrawOnKnockout` regardless (sources/betting.move:97,100).",
+      "why": "Defense-in-depth and clearer UX. The builders are exported module functions (test-load-bearing names) that a future caller could reuse outside the disciplined JSX path; a cheap explicit guard (or narrowing `selection` to the `Selection` union) would make the safety local rather than relying on every caller. Severity capped at medium because the chain is the real boundary and no current call site can produce an out-of-range value.",
+      "status": "resolved",
+      "resolution": "Narrowed buildPlaceBetTx's `selection` param from `number` to the exported `Selection` union, and added explicit RangeError guards (matchIdx >= 0; selection in {0,1,2}) before BCS encoding, so the exported builder is self-protecting for future callers. Legal-value call-site behavior unchanged. tsc + build green."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/lib/tx.ts",
+      "line": 145,
+      "title": "devInspect/simulate reads with checksEnabled:false are read-only and fully sandboxed \u2014 no unsanitized-data trust path",
+      "detail": "fetchViewerScore and fetchExistingBets run `client.core.simulateTransaction({ checksEnabled:false })` purely to read `pool::score_of` / `has_bet` / `bet_selection`. The returned bytes are BCS-decoded (`bcs.U64.parse`, `bcs.Bool.parse`, `bcs.U8.parse`) and the decoded selection is range-checked (`sel === 0 || 1 || 2`) before use. Both functions are wrapped in try/catch returning `null` / empty Map on any failure, and NONE of the decoded values ever flow back into a signed transaction \u2014 they only drive read-only UI labels and disabled-state. `who` is `normalizeSuiAddress`-normalized before becoming the sender / a `tx.pure.address` arg. There is no leak (no secrets present) and no trust of simulate output into a fund-moving path.",
+      "why": "`checksEnabled:false` is the correct setting for simulating a non-entry `public fun` view, but it disables signature/gas/coin checks, so it warrants confirming the path is read-only and its output is never load-bearing for a transaction. Verified clean.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/components/RegisterButton.tsx",
+      "line": 53,
+      "title": "Success/failure surfaced correctly \u2014 UI does not claim a bet/registration succeeded when the tx failed",
+      "detail": "RegisterButton (line 53-60) and BetForm (line 116-123) both check `result.FailedTransaction` FIRST and set an error state on that branch; only the success branch reads `result.Transaction.digest` and calls `onRegistered`/`onBetPlaced`. A thrown error (wallet rejection, build error) is caught and shown as an error. The local optimistic update (`handleBetPlaced` marking `hasBet:true`) runs only after the success branch, so the control is never disabled-as-'already-bet' on a failed submit. The disabled-control logic is correctly UX-only (chain is the real backstop) and does not mislead the user about transaction outcome.",
+      "why": "Signing-deception's softer cousin: a UI that reports 'placed' on a FailedTransaction would mislead a user into thinking their bet is locked in. The discriminated-union handling is correct, so no deception. Logged as a positive verification of the FailedTransaction-vs-Transaction discipline.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/components/RegisterButton.tsx",
+      "line": 80,
+      "title": "Fee shown in the register label equals the fee actually split \u2014 no fee-amount display deception",
+      "detail": "The button label renders `formatMist(pool.entryFeeMist)` (line 80) and the PTB splits `pool.entryFeeMist` (line 50) \u2014 the SAME value from the on-chain-read PoolState. There is no separate, attacker-influenceable 'displayed fee' that could diverge from the 'signed fee'. `entryFeeMist` is parsed in sui.ts via `asBigInt(json.entry_fee)` which never throws and defaults to 0n on an odd shape; a malicious/wrong pool object could at worst surface a wrong fee in BOTH the label and the split simultaneously (so they agree), and the chain's EWrongFee assert rejects any mismatch with the real pool's entry_fee anyway.",
+      "why": "Trust-relevant info (the fee a user is about to pay) is rendered from the same source as the amount signed, so the user cannot be shown one number and made to sign another. A frequent real-world phishing vector in dApps; confirmed absent here.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/lib/competition.ts",
+      "line": 110,
+      "title": "Malformed/hostile Competition json projection cannot build a harmful tx \u2014 only degrades read-side rendering",
+      "detail": "parseCompetitionJson and parsePoolJson coerce every field through never-throwing helpers (asBigInt/asNumber/asBool/asAddress/decodeName) and the fetchers return `available:false` rather than throwing. A wrong or malicious on-chain object could mis-render round kind / kickoff / team names, which feeds only the client-side disabled-state and labels \u2014 NOT the moveCall arguments (those come from deployment.json + UI-chosen selection/matchIdx). The worst outcome is a UI that wrongly enables a bet control; the on-chain `place_bet` then aborts (ERoundLocked/EWindowClosed/EDrawOnKnockout/EWrongCompetition) and the user loses only gas, never the stake. `competitionId` itself is from deployment.json, so an attacker cannot substitute a foreign Competition into the read in the first place.",
+      "why": "Confirms the projection-parsing surface (the one place untrusted on-chain bytes enter) is firewalled from transaction construction. Reserved at low because the only loss is a wasted-gas aborted tx, and the chain re-checks every shadowed invariant.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    },
+    {
+      "severity": "low",
+      "file": "frontend/src/components/MatchList.tsx",
+      "line": 45,
+      "title": "No secrets/keys/seed handling and no unsafe DOM sinks in the C7 surface",
+      "detail": "Grep across frontend/src for dangerouslySetInnerHTML, eval, innerHTML, window.open, untrusted href, localStorage/sessionStorage, and key/seed/mnemonic/Keypair material returns no hits in the C7 deliverable (only benign matches: `seedTxDigests` in deployment.json and a 'seeded from chain' code comment). Signing is delegated entirely to the wallet via `dAppKit.signAndExecuteTransaction`; the app holds no private key and never calls `tx.setSender` for the user-facing register/bet flows (only for read-only simulate, where the sender is the viewer's own normalized address). No untrusted URL is constructed or navigated.",
+      "why": "Establishes the absence of the classic client-side key-exfiltration / XSS-into-signing vectors. The wallet-only signing model is intact.",
+      "status": "accepted",
+      "resolution": "Positive verification / acceptable as-is; no remediation required (see task scope)."
+    }
+  ],
+  "summary": "C7 is security-clean on every fund-loss and signing-deception vector. The critical AC-004 invariant holds: buildRegisterTx splits EXACTLY entryFeeMist off tx.gas (never the whole gas coin) and is double-guarded by pool::register's EWrongFee assert; the fee shown equals the fee signed. All moveCall targets, object IDs, and coinType come solely from trusted bundled deployment.json \u2014 no user/on-chain string is concatenated into a call target. devInspect/simulate reads (checksEnabled:false) are read-only, BCS-decoded, range-validated, try/catch-guarded, and never feed a signed tx. Malformed/hostile on-chain projections can only mis-render read-side UI and at worst cause a chain-rejected (gas-only) aborted tx, since every shadowed disabled-control rule is re-asserted on-chain (sources/betting.move place_bet). FailedTransaction vs success is handled correctly (no 'bet placed' on failure), and there is no key/seed handling, eval, dangerouslySetInnerHTML, or untrusted URL anywhere in the C7 surface. The only non-positive finding is a medium defense-in-depth note: buildPlaceBetTx does not range-validate selection/matchIdx before tx.pure encoding (currently safe because all call sites supply legal values, and the chain re-asserts). No critical/high findings; the cycle is safe to advance from a security standpoint."
+}

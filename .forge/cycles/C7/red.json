@@ -1,0 +1,13 @@
+{
+  "cycle": "C7",
+  "ac": ["AC-004", "AC-005", "AC-006", "AC-012"],
+  "phase": "red",
+  "gate_passes": false,
+  "verification_cmd": "cd frontend && pnpm build",
+  "red_evidence": "Before GREEN, none of the four C7 modules exist: frontend/src/lib/tx.ts, frontend/src/components/RegisterButton.tsx, frontend/src/components/MatchList.tsx, frontend/src/components/BetForm.tsx are absent (src/lib/ holds only dapp-kit.ts + sui.ts; src/components/ holds only AppShell.tsx + PoolView.tsx). A temporary probe (src/__c7_red_probe.ts) importing the four GREEN modules makes both `npx tsc --noEmit` and `cd frontend && pnpm build` fail with TS2307 'Cannot find module' for @/lib/tx, @/components/RegisterButton, @/components/MatchList, @/components/BetForm — proving the participant-interaction surface (register PTB, place_bet PTB, the disabled-control UI) is not yet wired. The probe was removed after capture; the working tree is unchanged. The C6 baseline build still exits 0 only because nothing references the not-yet-built C7 modules — so the C7 objective gate (build that type-checks the wired register/bet flow) cannot pass until tx.ts and the three components are implemented and mounted. All checks T-C7-01..15 fail.",
+  "red_proof_commands": [
+    "cd frontend && npx tsc --noEmit   # with src/__c7_red_probe.ts present",
+    "cd frontend && pnpm build         # with src/__c7_red_probe.ts present"
+  ],
+  "red_proof_output": "src/__c7_red_probe.ts(3,50): error TS2307: Cannot find module '@/lib/tx' or its corresponding type declarations.\nsrc/__c7_red_probe.ts(4,32): error TS2307: Cannot find module '@/components/RegisterButton' or its corresponding type declarations.\nsrc/__c7_red_probe.ts(5,27): error TS2307: Cannot find module '@/components/MatchList' or its corresponding type declarations.\nsrc/__c7_red_probe.ts(6,25): error TS2307: Cannot find module '@/components/BetForm' or its corresponding type declarations.\n--- pnpm build ---\nFailed to compile.\n./src/__c7_red_probe.ts:3:50\nType error: Cannot find module '@/lib/tx' or its corresponding type declarations."
+}

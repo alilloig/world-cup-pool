@@ -1,0 +1,27 @@
+{
+  "cycle": "C7",
+  "ac": ["AC-004", "AC-005", "AC-006", "AC-012"],
+  "verification_cmd": "cd frontend && pnpm build",
+  "objective_gate": "build exits 0",
+  "checks": [
+    { "id": "T-C7-01", "name": "pnpm build exits 0", "behavior": "Next.js production build compiles with no type errors (strict TS) once tx.ts + the 3 interaction components exist and are wired into the page tree" },
+    { "id": "T-C7-02", "name": "lib/tx.ts module exists", "behavior": "src/lib/tx.ts is created and exports the two PTB builders buildRegisterTx and buildPlaceBetTx; importing them no longer fails with TS2307" },
+
+    { "id": "T-C7-03", "name": "buildRegisterTx splits exact entry fee (AC-004)", "behavior": "buildRegisterTx(poolId, entryFeeMist, coinType) returns a Transaction that does tx.splitCoins(tx.gas, [entryFeeMist]) and moveCalls pool::register<T> with the shared-mut pool ref + the split coin, so the participant pays EXACTLY entry_fee Coin<SUI> escrowed to the pot (never the whole gas coin)" },
+    { "id": "T-C7-04", "name": "register typeArguments + target correct (AC-004)", "behavior": "buildRegisterTx targets `${packageId}::pool::register` with typeArguments [coinType] and arguments [tx.object(poolId), splitCoin]; pool passed as a shared mutable object reference" },
+    { "id": "T-C7-05", "name": "RegisterButton disabled when already registered (AC-004)", "behavior": "RegisterButton is disabled (and labelled registered) when isRegistered(pool, viewer) is true OR no wallet connected, rejecting the double-register attempt at the UI layer; enabled only for a connected, not-yet-registered viewer" },
+
+    { "id": "T-C7-06", "name": "buildPlaceBetTx targets place_bet with all refs (AC-005)", "behavior": "buildPlaceBetTx(poolId, competitionId, matchIdx, selection, coinType) returns a Transaction that moveCalls `${packageId}::betting::place_bet` with typeArguments [coinType] and arguments [tx.object(poolId) (shared-mut), tx.object(competitionId) (frozen/immutable ref), tx.pure.u64(matchIdx), tx.pure.u8(selection), tx.object('0x6') (Clock)]" },
+    { "id": "T-C7-07", "name": "selection encoding home/draw/away = 0/1/2 (AC-005)", "behavior": "BetForm encodes selections using the on-chain sentinels SELECTION_HOME=0, SELECTION_DRAW=1, SELECTION_AWAY=2 (mirrors betting::selection_home/draw/away); the u8 passed to buildPlaceBetTx matches the chosen outcome" },
+    { "id": "T-C7-08", "name": "1X2 for group, winner-only for knockout (AC-005)", "behavior": "BetForm offers three options (Home/Draw/Away) for a group-round match and only two (Home/Away) for a knockout-round match; the Draw option is never selectable on a knockout match (mirrors EDrawOnKnockout)" },
+    { "id": "T-C7-09", "name": "one bet per match — disable on existing bet (AC-005)", "behavior": "BetForm/MatchList disables the bet control for any match where the viewer already has a bet (hasBet via on-chain has_bet / bet_selection), and disables it entirely for an unregistered viewer, mirroring EAlreadyBet + ENotRegistered" },
+
+    { "id": "T-C7-10", "name": "window closed disables betting (AC-006)", "behavior": "BetForm/MatchList disables the bet control once the round window is closed — i.e. when now >= earliestKickoffMs - 60_000 (WINDOW_CLOSE_LEAD_MS) — and when the round is not OPEN (Locked), mirroring EWindowClosed + ERoundLocked; the 60s lead matches betting::window_close_lead_ms()" },
+    { "id": "T-C7-11", "name": "MatchList renders rounds with derived status (AC-006/AC-012)", "behavior": "MatchList lists the competition's matches grouped/labelled by round with the round status derived from roundStatus(state,currentRound,roundIdx); only the OPEN round's matches with an open window expose an enabled BetForm" },
+
+    { "id": "T-C7-12", "name": "components wired into page tree (AC-012)", "behavior": "RegisterButton + MatchList (which renders BetForm) are mounted in the client interactive tree (PoolView or AppShell) so the production build type-checks them end-to-end" },
+    { "id": "T-C7-13", "name": "uses dapp-kit-react actions for signing (AC-012)", "behavior": "Interaction components obtain the dAppKit instance via useDAppKit() and submit PTBs through dAppKit.signAndExecuteTransaction({ transaction }), and read the viewer/account via useCurrentAccount + client via useCurrentClient (SDK 2.0 rewrite path; no React-Query useSignAndExecuteTransaction)" },
+    { "id": "T-C7-14", "name": "viewer score via devInspect (AC-012)", "behavior": "Viewer per-participant score is read by a devInspect/dry-run of pool::score_of<T>(pool, addr) (or equivalent simulate read) and surfaced in the UI, completing the C6 score TODO; a read failure degrades gracefully (no crash)" },
+    { "id": "T-C7-15", "name": "graceful render pre-activation (AC-012)", "behavior": "When the pool is in Configuring (state=0) all bet/register controls render disabled with an explanatory notice and the build/page do not crash" }
+  ]
+}
