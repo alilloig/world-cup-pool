@@ -1,0 +1,9 @@
+{
+  "n": 1,
+  "strategy": "single-implementer-real-execution",
+  "rationale": "Integration cycle verified by a real localnet run; parallel best-of-N omitted to avoid gas-coin equivocation on the shared localnet node.",
+  "verification_cmd": "bash scripts/localnet-lifecycle.sh",
+  "result": "pass",
+  "assertions_passed": 33,
+  "package_id_example": "0xa86c3fb6853c93a76587b387c2b4f6e0b2d8904195c669d3ca373b0e1b21234a"
+}
