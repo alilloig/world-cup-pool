@@ -3,9 +3,15 @@
 import { useCurrentAccount, useCurrentClient } from '@mysten/dapp-kit-react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { AdminPanel } from '@/components/AdminPanel';
+import { ClaimButton } from '@/components/ClaimButton';
 import { MatchList } from '@/components/MatchList';
 import { RegisterButton } from '@/components/RegisterButton';
 import deployment from '@/config/deployment.json';
+import {
+  type CompetitionData,
+  fetchCompetition,
+} from '@/lib/competition';
 import {
   currentRoundStatus,
   fetchPoolState,
@@ -35,6 +41,10 @@ export function PoolView() {
   // Viewer per-participant score, read via devInspect of pool::score_of<T>.
   // `undefined` = not yet read / not applicable; `null` = read failed.
   const [score, setScore] = useState<bigint | null | undefined>(undefined);
+  // Competition (rounds + matches), needed by the AdminPanel results form.
+  // Read best-effort: a failure leaves the admin/claim sections off without
+  // blocking the rest of the pool view.
+  const [competition, setCompetition] = useState<CompetitionData | null>(null);
 
   const loadPool = useCallback(() => {
     let cancelled = false;
@@ -60,6 +70,22 @@ export function PoolView() {
   }, [client]);
 
   useEffect(() => loadPool(), [loadPool]);
+
+  // Load the competition once (per client) for the admin results form.
+  useEffect(() => {
+    let cancelled = false;
+    fetchCompetition(client)
+      .then((result) => {
+        if (cancelled) return;
+        setCompetition(result.available ? result.competition : null);
+      })
+      .catch(() => {
+        if (!cancelled) setCompetition(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
 
   const registered =
     state.status === 'ready' && account
@@ -166,6 +192,12 @@ export function PoolView() {
       </section>
 
       <MatchList pool={pool} />
+
+      <ClaimButton pool={pool} onClaimed={loadPool} />
+
+      {competition ? (
+        <AdminPanel pool={pool} competition={competition} onChanged={loadPool} />
+      ) : null}
     </>
   );
 }

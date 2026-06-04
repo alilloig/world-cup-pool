@@ -167,6 +167,265 @@ export async function fetchViewerScore(
   }
 }
 
+/**
+ * On-chain no-team sentinel for an unresolved knockout seeding slot
+ * (sources/competition.move `NO_TEAM` = `u64::MAX`). Mirrored here so the admin
+ * seeding UI can default an unknown slot to it; the chain accepts each seeding
+ * entry only when `entry < team_count || entry == NO_TEAM` (`EBadResults`).
+ */
+export const NO_TEAM_SENTINEL = 18446744073709551615n;
+
+/** Arguments for {@link buildSubmitGroupResultsTx}. */
+export interface BuildSubmitGroupResultsTxArgs {
+  packageId: string;
+  poolId: string;
+  /** PoolCap object id (`deployment.poolCap`) — gates the admin call. */
+  capId: string;
+  /** Frozen `Competition` object id this pool plays over. */
+  competitionId: string;
+  coinType: string;
+  /** Round being resolved — must equal the pool's `current_round` (0 = group). */
+  roundIdx: number | bigint;
+  /** One u8 per match in order, each 0=HOME / 1=DRAW / 2=AWAY. */
+  winners: number[];
+  /**
+   * Ordered team indices feeding the next (first knockout) round, length
+   * `2 * next_round_matches`, layout `[m0.home, m0.away, m1.home, m1.away, ...]`.
+   * Each entry `< team_count` OR `== NO_TEAM_SENTINEL`.
+   */
+  seeding: bigint[];
+}
+
+/**
+ * Build a PTB that submits the GROUP round results + next-round seeding
+ * (AC — admin flow). PoolCap-gated: the cap is passed by reference and the move
+ * call asserts `cap.pool_id == object::id(pool)` (`EWrongCap`).
+ *
+ * On-chain signature (sources/pool.move):
+ * `submit_group_results<T>(pool: &mut Pool<T>, cap: &PoolCap, competition:
+ * &Competition, round_idx: u64, winners: vector<u8>, seeding: vector<u64>, ctx)`.
+ * `ctx` is supplied by the runtime — it is NOT a moveCall argument. The pool is a
+ * shared object (`&mut`); the sender is set by the wallet at execution time.
+ */
+export function buildSubmitGroupResultsTx(
+  args: BuildSubmitGroupResultsTxArgs,
+): Transaction {
+  const { packageId, poolId, capId, competitionId, coinType, roundIdx, winners, seeding } =
+    args;
+  const tx = new Transaction();
+  tx.moveCall({
+    target: `${packageId}::pool::submit_group_results`,
+    typeArguments: [coinType],
+    arguments: [
+      tx.object(poolId),
+      tx.object(capId),
+      tx.object(competitionId),
+      tx.pure.u64(BigInt(roundIdx)),
+      tx.pure.vector('u8', winners),
+      tx.pure.vector('u64', seeding),
+    ],
+  });
+  return tx;
+}
+
+/** Arguments for {@link buildSubmitKnockoutResultsTx}. */
+export interface BuildSubmitKnockoutResultsTxArgs {
+  packageId: string;
+  poolId: string;
+  capId: string;
+  competitionId: string;
+  coinType: string;
+  roundIdx: number | bigint;
+  /** One u8 per match in order, each 0=HOME / 2=AWAY ONLY (DRAW=1 rejected). */
+  winners: number[];
+}
+
+/**
+ * Build a PTB that submits a KNOCKOUT round's results (AC — admin flow).
+ * PoolCap-gated (`EWrongCap`). No seeding param — knockout slots are derived
+ * on-chain from the resolved winners.
+ *
+ * On-chain signature (sources/pool.move):
+ * `submit_knockout_results<T>(pool: &mut Pool<T>, cap: &PoolCap, competition:
+ * &Competition, round_idx: u64, winners: vector<u8>, ctx)`. `ctx` is runtime-
+ * supplied (NOT a moveCall argument). Each winner is 0=HOME / 2=AWAY; a DRAW
+ * (1) aborts `EBadResults` on chain.
+ */
+export function buildSubmitKnockoutResultsTx(
+  args: BuildSubmitKnockoutResultsTxArgs,
+): Transaction {
+  const { packageId, poolId, capId, competitionId, coinType, roundIdx, winners } =
+    args;
+  const tx = new Transaction();
+  tx.moveCall({
+    target: `${packageId}::pool::submit_knockout_results`,
+    typeArguments: [coinType],
+    arguments: [
+      tx.object(poolId),
+      tx.object(capId),
+      tx.object(competitionId),
+      tx.pure.u64(BigInt(roundIdx)),
+      tx.pure.vector('u8', winners),
+    ],
+  });
+  return tx;
+}
+
+/** Arguments for {@link buildConcludeTx}. */
+export interface BuildConcludeTxArgs {
+  packageId: string;
+  poolId: string;
+  capId: string;
+  coinType: string;
+}
+
+/**
+ * Build a PTB that concludes the pool (AC — admin flow). PoolCap-gated
+ * (`EWrongCap`). Aborts on chain unless every round is resolved
+ * (`ENotAllResolved`) and the pool is still `ACTIVE` (`ENotConcluded`).
+ *
+ * On-chain signature (sources/pool.move):
+ * `conclude<T>(pool: &mut Pool<T>, cap: &PoolCap)`.
+ */
+export function buildConcludeTx(args: BuildConcludeTxArgs): Transaction {
+  const { packageId, poolId, capId, coinType } = args;
+  const tx = new Transaction();
+  tx.moveCall({
+    target: `${packageId}::pool::conclude`,
+    typeArguments: [coinType],
+    arguments: [tx.object(poolId), tx.object(capId)],
+  });
+  return tx;
+}
+
+/** Arguments for {@link buildClaimTx}. */
+export interface BuildClaimTxArgs {
+  packageId: string;
+  poolId: string;
+  coinType: string;
+  /** The sender's address — the returned `Coin<T>` is transferred back to it. */
+  sender: string;
+}
+
+/**
+ * Build a PTB that claims the signer's prize share (AC — participant flow).
+ * Sender-based, NOT cap-gated.
+ *
+ * On-chain signature (sources/pool.move): `claim<T>(pool: &mut Pool<T>, ctx):
+ * Coin<T>` — `ctx` is runtime-supplied (NOT a moveCall argument). `claim`
+ * RETURNS the coin, so the same PTB must transfer it back to the sender;
+ * otherwise the returned value is unused and the PTB is invalid. Aborts on chain
+ * unless the pool is `CONCLUDED` (`ENotConcluded`), the signer has a non-zero
+ * claimable share (`ENothingToClaim`), and has not already claimed
+ * (`EAlreadyClaimed`).
+ */
+export function buildClaimTx(args: BuildClaimTxArgs): Transaction {
+  const { packageId, poolId, coinType, sender } = args;
+  const tx = new Transaction();
+  const [coin] = tx.moveCall({
+    target: `${packageId}::pool::claim`,
+    typeArguments: [coinType],
+    arguments: [tx.object(poolId)],
+  });
+  tx.transferObjects([coin], normalizeSuiAddress(sender));
+  return tx;
+}
+
+/** Arguments for {@link fetchClaimInfo}. */
+export interface FetchClaimInfoArgs {
+  packageId: string;
+  poolId: string;
+  coinType: string;
+  /** Address whose claim eligibility is read. */
+  who: string;
+}
+
+/** A participant's claim eligibility, read via simulate (devInspect-style). */
+export interface ClaimInfo {
+  /** Claimable prize in MIST — 0n when there is no record / nothing to claim. */
+  claimableMist: bigint;
+  /** Whether the participant has already claimed. */
+  hasClaimed: boolean;
+  /** 1-based final rank, only read when a record exists; `null` otherwise. */
+  rank: number | null;
+}
+
+/**
+ * Read a participant's claim eligibility via two `simulateTransaction`
+ * (devInspect-style) reads of `pool::claimable_share<T>(p, who) -> u64` and
+ * `pool::has_claimed<T>(p, who) -> bool` (both null-safe on chain). Mirrors
+ * `fetchViewerScore`: a sender is required for the simulate, `checksEnabled` is
+ * false (the getters are non-entry `public fun`), and any read failure / odd
+ * shape returns `null` so the caller renders an "unavailable" state rather than
+ * crashing.
+ *
+ * `rank_of` ABORTS when no record exists, so it is only read when the
+ * participant has a non-zero claimable share or has already claimed (i.e. a
+ * record provably exists); otherwise `rank` is left `null`.
+ */
+export async function fetchClaimInfo(
+  client: SuiGrpcClient,
+  args: FetchClaimInfoArgs,
+): Promise<ClaimInfo | null> {
+  const { packageId, poolId, coinType, who } = args;
+  try {
+    const address = normalizeSuiAddress(who);
+    const tx = new Transaction();
+    tx.setSender(address);
+    tx.moveCall({
+      target: `${packageId}::pool::claimable_share`,
+      typeArguments: [coinType],
+      arguments: [tx.object(poolId), tx.pure.address(address)],
+    });
+    tx.moveCall({
+      target: `${packageId}::pool::has_claimed`,
+      typeArguments: [coinType],
+      arguments: [tx.object(poolId), tx.pure.address(address)],
+    });
+
+    const res = await client.core.simulateTransaction({
+      transaction: tx,
+      checksEnabled: false,
+      include: { commandResults: true },
+    });
+
+    const claimableRaw = res.commandResults?.[0]?.returnValues?.[0]?.bcs;
+    const claimedRaw = res.commandResults?.[1]?.returnValues?.[0]?.bcs;
+    if (!claimableRaw || !claimedRaw) return null;
+    const claimableMist = BigInt(bcs.U64.parse(claimableRaw));
+    const hasClaimed = bcs.Bool.parse(claimedRaw);
+
+    // A record provably exists once there is something to claim or it was
+    // already claimed — only then is `rank_of` safe to read (it aborts on a
+    // missing record). Best-effort: a rank read failure leaves `rank` null.
+    let rank: number | null = null;
+    if (claimableMist > 0n || hasClaimed) {
+      try {
+        const rankTx = new Transaction();
+        rankTx.setSender(address);
+        rankTx.moveCall({
+          target: `${packageId}::pool::rank_of`,
+          typeArguments: [coinType],
+          arguments: [rankTx.object(poolId), rankTx.pure.address(address)],
+        });
+        const rankRes = await client.core.simulateTransaction({
+          transaction: rankTx,
+          checksEnabled: false,
+          include: { commandResults: true },
+        });
+        const rankRaw = rankRes.commandResults?.[0]?.returnValues?.[0]?.bcs;
+        if (rankRaw) rank = Number(bcs.U64.parse(rankRaw));
+      } catch {
+        rank = null;
+      }
+    }
+
+    return { claimableMist, hasClaimed, rank };
+  } catch {
+    return null;
+  }
+}
+
 /** A viewer's existing bet on one match: whether it exists and (if so) the pick. */
 export interface ExistingBet {
   matchIdx: number;
