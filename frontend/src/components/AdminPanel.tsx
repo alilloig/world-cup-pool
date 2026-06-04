@@ -142,7 +142,7 @@ export function AdminPanel({ pool, competition, onChanged }: AdminPanelProps) {
         </p>
       ) : null}
 
-      <ResultsForm pool={pool} competition={competition} onSubmitted={onChanged} />
+      <ResultsForm key={pool.currentRound} pool={pool} competition={competition} onSubmitted={onChanged} />
 
       <div className="conclude">
         <h3>Conclude pool</h3>
