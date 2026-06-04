@@ -1,0 +1,31 @@
+{
+  "cycle": "C6",
+  "ac": "AC-012",
+  "phase": "green",
+  "gate_passes": true,
+  "verification_cmd": "cd frontend && pnpm install && pnpm build",
+  "install_exit": 0,
+  "build_exit": 0,
+  "path_taken": "rewrite (@mysten/dapp-kit-react + @mysten/dapp-kit-core + @mysten/sui/grpc)",
+  "checks": [
+    { "id": "T-C6-01", "pass": true, "note": "next build exits 0, strict TS type-check clean, 4 static pages" },
+    { "id": "T-C6-02", "pass": true, "note": "providers.tsx wraps DAppKitProvider; dapp-kit.ts creates SuiGrpcClient on testnet; wallet provider included via DAppKit" },
+    { "id": "T-C6-03", "pass": true, "note": "lib/sui.ts + components consume src/config/deployment.json (poolId, packageId, coinType, network)" },
+    { "id": "T-C6-04", "pass": true, "note": "getObject json read of entry_fee, pot, state+current_round (round status derived), participant_count; viewer registration via registered vector" },
+    { "id": "T-C6-05", "pass": true, "note": "ConnectButton from @mysten/dapp-kit-react/ui rendered in AppShell" },
+    { "id": "T-C6-06", "pass": true, "note": "Configuring (state=0) renders 'Configuring (not yet started)' / 'Not started' round label without crashing" }
+  ],
+  "deferred": [
+    "viewer score via devInspect of score_of<T> (table-backed) -> C7/C8",
+    "transaction-building (entry fee payment, bets) -> C7/C8"
+  ],
+  "deps": {
+    "@mysten/sui": "2.17.0",
+    "@mysten/dapp-kit-react": "2.0.3",
+    "@mysten/dapp-kit-core": "1.3.2",
+    "next": "15.5.19",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "typescript": "5.9.3"
+  }
+}

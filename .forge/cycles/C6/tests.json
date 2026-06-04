@@ -1,0 +1,14 @@
+{
+  "cycle": "C6",
+  "ac": "AC-012",
+  "verification_cmd": "cd frontend && pnpm install && pnpm build",
+  "objective_gate": "build exits 0",
+  "checks": [
+    { "id": "T-C6-01", "name": "pnpm build exits 0", "behavior": "Next.js production build compiles with no type errors (strict TS)" },
+    { "id": "T-C6-02", "name": "providers wired", "behavior": "DAppKit/Sui provider stack + wallet provider present in providers.tsx, loaded ssr:false for app router" },
+    { "id": "T-C6-03", "name": "reads deployment.json", "behavior": "pool view consumes exported config IDs (packageId/poolId/entryFeeMist) from src/config/deployment.json" },
+    { "id": "T-C6-04", "name": "reads on-chain pool fields", "behavior": "entry fee, pot value, round status (derived from state+current_round), participant count, and viewer registration read from chain via getObject" },
+    { "id": "T-C6-05", "name": "wallet connect present", "behavior": "ConnectButton rendered on the page" },
+    { "id": "T-C6-06", "name": "graceful Configuring render", "behavior": "un-activated pool (state=0) renders without crashing, shows 'Configuring / not yet started'" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "cycle": "C6",
+  "ac": "AC-012",
+  "phase": "red",
+  "gate_passes": false,
+  "verification_cmd": "cd frontend && pnpm install && pnpm build",
+  "red_evidence": "Before implementation, frontend/ contains only src/config/deployment.json with no package.json, tsconfig, or app-router sources. `cd frontend && pnpm install` has no manifest and `pnpm build` has no build script, so the objective gate cannot exit 0. All checks T-C6-01..06 fail because no Next.js app, providers, or on-chain read code exists yet."
+}
