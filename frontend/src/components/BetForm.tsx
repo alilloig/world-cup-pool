@@ -12,20 +12,19 @@ import {
   type Selection,
 } from '@/lib/tx';
 
-/** Why a bet control is disabled — drives the user-facing hint + a11y. */
-export type BetDisabledReason =
-  | 'unregistered'
-  | 'already-bet'
-  | 'round-locked'
-  | 'window-closed'
-  | 'pool-inactive'
-  | null;
+/**
+ * Why a bet control is locked. Under the HIDE-don't-disable model the caller
+ * only ever renders `BetForm` when betting is possible OR the viewer already
+ * bet, so the sole remaining reason is `already-bet` (every other case hides
+ * the form entirely instead).
+ */
+export type BetDisabledReason = 'already-bet' | null;
 
 export interface BetFormProps {
   matchIdx: number;
   /** Knockout matches are winner-only (no Draw — mirrors `EDrawOnKnockout`). */
   knockout: boolean;
-  /** Disabled when non-null; the reason picks the explanatory message. */
+  /** Locks the control read-only when set (only `already-bet` reaches here). */
   disabledReason: BetDisabledReason;
   /** The viewer's existing pick on this match, if any (shown read-only). */
   existingSelection?: Selection | null;
@@ -44,14 +43,6 @@ interface PickCell {
   /** Outcome name shown big (team name, or "Draw"). */
   name: string;
 }
-
-const DISABLED_HINTS: Record<NonNullable<BetDisabledReason>, string> = {
-  unregistered: 'Register in the pool to place bets.',
-  'already-bet': 'You have already bet on this match.',
-  'round-locked': 'This round is not open for betting.',
-  'window-closed': 'The betting window for this round has closed.',
-  'pool-inactive': 'The pool is not active.',
-};
 
 type SubmitState =
   | { status: 'idle' }
@@ -175,9 +166,6 @@ export function BetForm({
       <button type="button" onClick={handleSubmit} disabled={!canSubmit}>
         {submitting ? 'Placing…' : 'Place bet'}
       </button>
-      {disabledReason !== null ? (
-        <p className="muted">{DISABLED_HINTS[disabledReason]}</p>
-      ) : null}
       {submit.status === 'error' ? (
         <p className="error">Could not place bet: {submit.message}</p>
       ) : null}

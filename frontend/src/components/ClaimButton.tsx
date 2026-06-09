@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import deployment from '@/config/deployment.json';
 import { POOL_STATE, formatMist, type PoolState } from '@/lib/sui';
 import { buildClaimTx, fetchClaimInfo, type ClaimInfo } from '@/lib/tx';
+import { showClaim } from '@/lib/visibility';
 
 interface ClaimButtonProps {
   pool: PoolState;
@@ -105,13 +106,10 @@ export function ClaimButton({ pool, onClaimed }: ClaimButtonProps) {
     }
   }
 
-  // Show the claim section only when it makes sense for this viewer.
-  // Pre-conclusion / disconnected: nothing to show (PoolView also gates this).
-  if (!connected || !concluded) return null;
-  // Still reading eligibility — stay hidden until we know there's a prize.
-  if (info === undefined) return null;
-  // Read failed — surface a minimal note rather than silently hiding a payout.
-  if (info === null) {
+  // A read failure is the one ClaimButton-local concern (surface a note rather
+  // than silently hiding a possible payout); everything else routes through the
+  // centralized `showClaim` rule.
+  if (connected && concluded && info === null) {
     return (
       <section className="card">
         <h3>Claim your prize</h3>
@@ -121,8 +119,8 @@ export function ClaimButton({ pool, onClaimed }: ClaimButtonProps) {
       </section>
     );
   }
-  // No payout record for this viewer → no claim section at all.
-  if (info.claimableMist === 0n && !info.hasClaimed) return null;
+  // Hidden unless concluded + connected + this viewer has a payout record.
+  if (!showClaim(pool, connected, info) || !info) return null;
 
   const label = hasClaimed
     ? 'Claimed'

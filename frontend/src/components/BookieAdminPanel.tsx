@@ -1,12 +1,7 @@
 'use client';
 
-import {
-  useCurrentAccount,
-  useCurrentClient,
-  useDAppKit,
-} from '@mysten/dapp-kit-react';
-import { normalizeSuiAddress } from '@mysten/sui/utils';
-import { useEffect, useState } from 'react';
+import { useCurrentAccount, useDAppKit } from '@mysten/dapp-kit-react';
+import { useState } from 'react';
 
 import deployment from '@/config/deployment.json';
 import {
@@ -18,9 +13,7 @@ import {
   type NewMatchInput,
   type NewRoundInput,
 } from '@/lib/tx';
-
-/** BookieCap-ownership gate state (same tri-state as the PoolCap gate). */
-type CapOwnership = boolean | null | undefined;
+import { useCapOwnership } from '@/lib/useCapOwnership';
 
 type TxState =
   | { status: 'idle' }
@@ -56,10 +49,9 @@ const nextKey = () => `r${rowKey++}`;
  * operator can wire them into `deployment.json`.
  */
 export function BookieAdminPanel() {
-  const client = useCurrentClient();
   const account = useCurrentAccount();
   const dAppKit = useDAppKit();
-  const [isOwner, setIsOwner] = useState<CapOwnership>(undefined);
+  const isOwner = useCapOwnership(deployment.bookieCap);
   const [tx, setTx] = useState<TxState>({ status: 'idle' });
 
   // --- Create-competition form state (prefilled with a minimal example) ---
@@ -78,36 +70,6 @@ export function BookieAdminPanel() {
   // --- Create-pool form state ---
   const [poolCompetitionId, setPoolCompetitionId] = useState(deployment.competitionId);
   const [poolCoinType, setPoolCoinType] = useState(deployment.pool.coinType);
-
-  // Read the BookieCap's owner and compare it to the connected account.
-  useEffect(() => {
-    if (!account) {
-      setIsOwner(undefined);
-      return;
-    }
-    let cancelled = false;
-    setIsOwner(undefined);
-    client.core
-      .getObject({ objectId: deployment.bookieCap })
-      .then(({ object }) => {
-        if (cancelled) return;
-        const owner = object.owner;
-        if (owner && owner.$kind === 'AddressOwner') {
-          setIsOwner(
-            normalizeSuiAddress(owner.AddressOwner) ===
-              normalizeSuiAddress(account.address),
-          );
-        } else {
-          setIsOwner(null);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setIsOwner(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [client, account]);
 
   // A non-owner (definitive `false`) sees no tournament controls at all.
   if (!account || isOwner === false) return null;

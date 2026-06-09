@@ -15,6 +15,7 @@ import {
   POOL_STATE,
   isRegistered,
   roundStatus,
+  roundStatusChipClass,
   roundStatusLabel,
   type PoolState,
 } from '@/lib/sui';
@@ -59,13 +60,6 @@ function groupByRound(competition: CompetitionData): Map<number, CompetitionMatc
     else groups.set(m.round, [m]);
   }
   return groups;
-}
-
-/** Status-chip variant class for a round status. */
-function roundChip(status: ReturnType<typeof roundStatus>): string {
-  if (status === 'OPEN') return 'is-live';
-  if (status === 'RESOLVED') return 'is-done';
-  return 'is-neutral';
 }
 
 /** Compact kickoff label (e.g. "Jun 11 · 18:00") — empty when unscheduled. */
@@ -163,12 +157,16 @@ export function MatchList({ pool, competition }: MatchListProps) {
     };
   }, [client, account, registered, openMatchIdxs]);
 
-  // Indices of all knockout matches — teams come from the pool's seeded slots.
+  // Knockout matches whose slots could be seeded — only rounds at/before the
+  // current one. Later knockout rounds are provably unseeded (their
+  // `populated_slot` reads would just abort), so resolving them is wasted RPCs.
   const knockoutMatchIdxs = useMemo(() => {
     return competition.matches
-      .filter((m) => roundIsKnockout(competition, m.round))
+      .filter(
+        (m) => roundIsKnockout(competition, m.round) && m.round <= pool.currentRound,
+      )
       .map((m) => m.index);
-  }, [competition]);
+  }, [competition, pool.currentRound]);
 
   // Resolve seeded knockout matchups from chain; re-run as rounds advance.
   useEffect(() => {
@@ -245,7 +243,7 @@ export function MatchList({ pool, competition }: MatchListProps) {
             >
               <span className="round-toggle-label">
                 {roundName(competition, roundIdx)}
-                <span className={`status-chip ${roundChip(status)}`}>
+                <span className={`status-chip ${roundStatusChipClass(status)}`}>
                   {roundStatusLabel(status)}
                 </span>
                 {knockout ? <span className="muted">knockout</span> : null}

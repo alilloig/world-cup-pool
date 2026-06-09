@@ -23,11 +23,6 @@ export function showRegister(
   return connected && pool.state === POOL_STATE.ACTIVE && !registered;
 }
 
-/** A round is expanded by default only when it is the current/open round. */
-export function roundDefaultExpanded(status: RoundStatus): boolean {
-  return status === 'OPEN';
-}
-
 /**
  * Whether a registered participant can place a bet on this round right now —
  * mirrors the on-chain preconditions (pool ACTIVE, round OPEN, window not

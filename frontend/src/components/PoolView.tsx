@@ -19,10 +19,10 @@ import {
   formatMist,
   isRegistered,
   POOL_STATE,
+  roundStatusChipClass,
   roundStatusLabel,
   stateLabel,
   type PoolState,
-  type RoundStatus,
 } from '@/lib/sui';
 import { fetchViewerScore } from '@/lib/tx';
 import { showRegister } from '@/lib/visibility';
@@ -42,13 +42,6 @@ function formatDistribution(bps: number[]): string {
 function lifecycleChipClass(state: number): string {
   if (state === POOL_STATE.ACTIVE) return 'is-live';
   if (state === POOL_STATE.CONCLUDED) return 'is-done';
-  return 'is-neutral';
-}
-
-/** Status-chip variant for the current round status. */
-function roundChipClass(status: RoundStatus | 'CONFIGURING'): string {
-  if (status === 'OPEN') return 'is-live';
-  if (status === 'RESOLVED') return 'is-done';
   return 'is-neutral';
 }
 
@@ -161,7 +154,7 @@ export function PoolView() {
 
           <dt>Round status</dt>
           <dd>
-            <span className={`status-chip ${roundChipClass(status)}`}>
+            <span className={`status-chip ${roundStatusChipClass(status)}`}>
               {roundStatusLabel(status)}
             </span>
           </dd>

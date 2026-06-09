@@ -313,48 +313,10 @@ interface PoolCapTxBase {
 }
 
 /**
- * Set the entry fee (in MIST) — `pool::set_entry_fee<T>(pool, cap, fee)`.
- * PoolCap-gated; on chain it aborts unless the pool is CONFIGURING and no one
- * has registered yet (`ENotConfiguring` / `ERegistrationStarted`).
- */
-export function buildSetEntryFeeTx(
-  args: PoolCapTxBase & { feeMist: bigint },
-): Transaction {
-  const { packageId, poolId, capId, coinType, feeMist } = args;
-  const tx = new Transaction();
-  tx.moveCall({
-    target: `${packageId}::pool::set_entry_fee`,
-    typeArguments: [coinType],
-    arguments: [tx.object(poolId), tx.object(capId), tx.pure.u64(feeMist)],
-  });
-  return tx;
-}
-
-/**
- * Set the prize distribution in basis points — `pool::set_distribution`.
- * The chain requires 1..=`max_tiers` entries summing to exactly 10_000
- * (`ETierCount` / `EBadDistribution`), CONFIGURING, pre-registration.
- */
-export function buildSetDistributionTx(
-  args: PoolCapTxBase & { sharesBps: number[] },
-): Transaction {
-  const { packageId, poolId, capId, coinType, sharesBps } = args;
-  const tx = new Transaction();
-  tx.moveCall({
-    target: `${packageId}::pool::set_distribution`,
-    typeArguments: [coinType],
-    arguments: [
-      tx.object(poolId),
-      tx.object(capId),
-      tx.pure.vector('u64', sharesBps.map((b) => BigInt(b))),
-    ],
-  });
-  return tx;
-}
-
-/**
  * Set entry fee AND distribution in a single PTB (both PoolCap-gated, both
  * CONFIGURING + pre-registration) — one wallet approval for the full config.
+ * The chain requires distribution to be 1..=`max_tiers` entries summing to
+ * exactly 10_000 (`ETierCount` / `EBadDistribution`).
  */
 export function buildConfigurePoolTx(
   args: PoolCapTxBase & { feeMist: bigint; sharesBps: number[] },

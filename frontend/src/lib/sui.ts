@@ -110,6 +110,17 @@ export function roundStatusLabel(status: RoundStatus | 'CONFIGURING'): string {
   return ROUND_STATUS_LABEL[status] ?? status;
 }
 
+/**
+ * `.status-chip` variant class for a round status — OPEN reads as live, RESOLVED
+ * as done, everything else neutral. Shared by `PoolView` and `MatchList` so the
+ * chip vocabulary lives in one place.
+ */
+export function roundStatusChipClass(status: RoundStatus | 'CONFIGURING'): string {
+  if (status === 'OPEN') return 'is-live';
+  if (status === 'RESOLVED') return 'is-done';
+  return 'is-neutral';
+}
+
 /** Human label for the pool's overall lifecycle state. */
 export function stateLabel(state: number): string {
   switch (state) {
