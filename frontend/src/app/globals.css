@@ -496,17 +496,126 @@ input[type='radio'] {
   box-shadow: var(--shadow-glow);
 }
 
-.match-teams {
-  font-weight: 500;
-  margin-bottom: 0.6rem;
+/* Sportsbook-style match header: teams left, kickoff/meta right. */
+.match-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
 }
-
+.match-teams {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-weight: 500;
+}
+.match-teams .team {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+.match-teams .vs {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sui-steel);
+}
+.match-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--sui-steel);
+}
+/* ResultsForm reuses .match-teams as plain inline text — keep its meta mono. */
 .match-teams .muted {
   font-family: var(--font-mono);
   font-size: 0.8125rem;
 }
 
-/* Bet / result option rows */
+/* ---------- FanDuel-style "odds" pick cells (1X2 / winner) ---------- */
+.picks {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.pick-cell {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 3.4rem;
+  padding: 0.55rem 0.5rem;
+  border: 1px solid var(--sui-line);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  user-select: none;
+  text-align: center;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+.pick-cell:hover:not(.settled) {
+  border-color: var(--sui-blue-lighter);
+  background: rgba(41, 141, 255, 0.1);
+  transform: translateY(-1px);
+}
+.pick-cell:focus-within {
+  outline: none;
+  border-color: var(--sui-blue);
+  box-shadow: 0 0 0 2px rgba(41, 141, 255, 0.35);
+}
+.pick-cell.selected {
+  background: var(--sui-blue);
+  border-color: var(--sui-blue);
+  box-shadow: 0 4px 14px rgba(41, 141, 255, 0.3);
+}
+.pick-cell.settled {
+  cursor: default;
+}
+.pick-mkt {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sui-steel);
+}
+.pick-name {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.pick-cell.selected .pick-mkt,
+.pick-cell.selected .pick-name {
+  color: #fff;
+}
+/* The native radio drives a11y/keyboard but the cell is the visual control. */
+.pick-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Legacy bet/result option rows (still used by the admin ResultsForm). */
 .bet-options {
   display: flex;
   flex-wrap: wrap;

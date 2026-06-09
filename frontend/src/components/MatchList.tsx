@@ -68,6 +68,16 @@ function roundChip(status: ReturnType<typeof roundStatus>): string {
   return 'is-neutral';
 }
 
+/** Compact kickoff label (e.g. "Jun 11 · 18:00") — empty when unscheduled. */
+function formatKickoff(ms: bigint): string {
+  const n = Number(ms);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const d = new Date(n);
+  const date = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  return `${date} · ${time}`;
+}
+
 /**
  * Match list with progressive disclosure (AC-006/012). Only the focus round (the
  * current/open round, clamped) is expanded; the rest collapse to a compact,
@@ -273,11 +283,19 @@ export function MatchList({ pool, competition }: MatchListProps) {
                     // Render a bet control only where it's meaningful: the
                     // viewer can bet now, or has already bet (read-only pick).
                     const showBet = canBet || hasBet;
+                    const kickoff = formatKickoff(m.kickoffMs);
                     return (
                       <li key={m.index} className="match">
-                        <div className="match-teams">
-                          {homeName || 'TBD'} vs {awayName || 'TBD'}
-                          <span className="muted"> · match #{m.index}</span>
+                        <div className="match-head">
+                          <div className="match-teams">
+                            <span className="team">{homeName || 'TBD'}</span>
+                            <span className="vs">vs</span>
+                            <span className="team">{awayName || 'TBD'}</span>
+                          </div>
+                          <span className="match-meta">
+                            {kickoff ? <span>{kickoff}</span> : null}
+                            <span className="muted">#{m.index}</span>
+                          </span>
                         </div>
                         {showBet ? (
                           <BetForm
@@ -285,6 +303,8 @@ export function MatchList({ pool, competition }: MatchListProps) {
                             knockout={knockout}
                             disabledReason={hasBet ? 'already-bet' : null}
                             existingSelection={existing?.selection ?? null}
+                            homeName={homeName}
+                            awayName={awayName}
                             onBetPlaced={handleBetPlaced}
                           />
                         ) : null}

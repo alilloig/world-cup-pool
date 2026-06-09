@@ -29,26 +29,21 @@ export interface BetFormProps {
   disabledReason: BetDisabledReason;
   /** The viewer's existing pick on this match, if any (shown read-only). */
   existingSelection?: Selection | null;
+  /** Team names for the home/away picks (sportsbook-style cells). */
+  homeName?: string;
+  awayName?: string;
   /** Called with the chosen selection after a successful on-chain bet. */
   onBetPlaced?: (matchIdx: number, selection: Selection) => void;
 }
 
-interface Option {
+/** One sportsbook-style pick cell: a market position (1/X/2) + its outcome. */
+interface PickCell {
   value: Selection;
-  label: string;
+  /** Market position label (1 = home win, X = draw, 2 = away win). */
+  market: string;
+  /** Outcome name shown big (team name, or "Draw"). */
+  name: string;
 }
-
-const GROUP_OPTIONS: Option[] = [
-  { value: SELECTION_HOME, label: 'Home' },
-  { value: SELECTION_DRAW, label: 'Draw' },
-  { value: SELECTION_AWAY, label: 'Away' },
-];
-
-// Knockout: winner-only — Draw is never offered (mirrors EDrawOnKnockout).
-const KNOCKOUT_OPTIONS: Option[] = [
-  { value: SELECTION_HOME, label: 'Home' },
-  { value: SELECTION_AWAY, label: 'Away' },
-];
 
 const DISABLED_HINTS: Record<NonNullable<BetDisabledReason>, string> = {
   unregistered: 'Register in the pool to place bets.',
@@ -56,12 +51,6 @@ const DISABLED_HINTS: Record<NonNullable<BetDisabledReason>, string> = {
   'round-locked': 'This round is not open for betting.',
   'window-closed': 'The betting window for this round has closed.',
   'pool-inactive': 'The pool is not active.',
-};
-
-const SELECTION_LABEL: Record<Selection, string> = {
-  [SELECTION_HOME]: 'Home',
-  [SELECTION_DRAW]: 'Draw',
-  [SELECTION_AWAY]: 'Away',
 };
 
 type SubmitState =
@@ -82,10 +71,26 @@ export function BetForm({
   knockout,
   disabledReason,
   existingSelection,
+  homeName,
+  awayName,
   onBetPlaced,
 }: BetFormProps) {
   const dAppKit = useDAppKit();
-  const options = knockout ? KNOCKOUT_OPTIONS : GROUP_OPTIONS;
+  const home = homeName || 'Home';
+  const away = awayName || 'Away';
+  // FanDuel-style 1X2 / winner cells: market position + outcome name.
+  const cells: PickCell[] = knockout
+    ? [
+        { value: SELECTION_HOME, market: '1', name: home },
+        { value: SELECTION_AWAY, market: '2', name: away },
+      ]
+    : [
+        { value: SELECTION_HOME, market: '1', name: home },
+        { value: SELECTION_DRAW, market: 'X', name: 'Draw' },
+        { value: SELECTION_AWAY, market: '2', name: away },
+      ];
+  const pickName = (sel: Selection): string =>
+    sel === SELECTION_HOME ? home : sel === SELECTION_AWAY ? away : 'Draw';
   const [choice, setChoice] = useState<Selection | null>(null);
   const [submit, setSubmit] = useState<SubmitState>({ status: 'idle' });
 
@@ -127,29 +132,43 @@ export function BetForm({
     }
   }
 
-  // If the viewer already has a settled pick, render it read-only.
+  // If the viewer already has a settled pick, render it as a filled cell.
   if (settledSelection !== null) {
     return (
       <div className="betform">
-        <span className="ok">Your pick: {SELECTION_LABEL[settledSelection]}</span>
+        <div className="picks">
+          <span className="pick-cell selected settled">
+            <span className="pick-mkt">Your pick</span>
+            <span className="pick-name">{pickName(settledSelection)}</span>
+          </span>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="betform">
-      <div className="bet-options" role="radiogroup" aria-label={`Bet on match ${matchIdx}`}>
-        {options.map((opt) => (
-          <label key={opt.value} className="bet-option">
+      <div
+        className="picks"
+        role="radiogroup"
+        aria-label={`Pick the result of match ${matchIdx}`}
+      >
+        {cells.map((c) => (
+          <label
+            key={c.value}
+            className={`pick-cell ${choice === c.value ? 'selected' : ''}`}
+          >
             <input
               type="radio"
+              className="pick-input"
               name={`bet-${matchIdx}`}
-              value={opt.value}
-              checked={choice === opt.value}
+              value={c.value}
+              checked={choice === c.value}
               disabled={locked || submitting}
-              onChange={() => setChoice(opt.value)}
+              onChange={() => setChoice(c.value)}
             />
-            {opt.label}
+            <span className="pick-mkt">{c.market}</span>
+            <span className="pick-name">{c.name}</span>
           </label>
         ))}
       </div>
