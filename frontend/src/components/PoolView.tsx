@@ -197,7 +197,7 @@ export function PoolView() {
               )}
             </p>
           </div>
-        ) : showRegister(pool, true, false) ? (
+        ) : showRegister(pool, account !== null, registered) ? (
           <div>
             <p className="muted">Connected — register to join the pool.</p>
             <RegisterButton pool={pool} onRegistered={loadPool} />

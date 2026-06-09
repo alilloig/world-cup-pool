@@ -115,7 +115,9 @@ export function roundStatusLabel(status: RoundStatus | 'CONFIGURING'): string {
  * as done, everything else neutral. Shared by `PoolView` and `MatchList` so the
  * chip vocabulary lives in one place.
  */
-export function roundStatusChipClass(status: RoundStatus | 'CONFIGURING'): string {
+export function roundStatusChipClass(
+  status: RoundStatus | 'CONFIGURING',
+): 'is-live' | 'is-done' | 'is-neutral' {
   if (status === 'OPEN') return 'is-live';
   if (status === 'RESOLVED') return 'is-done';
   return 'is-neutral';

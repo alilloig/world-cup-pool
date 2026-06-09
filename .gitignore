@@ -10,3 +10,6 @@ cycles/**/*.err
 
 # Ephemeral (localnet/devnet) publication files — never commit these.
 Pub.*.toml
+
+# generated PTB / tx dumps from scripts (reproducible; keep out of VC)
+scripts/artifacts/

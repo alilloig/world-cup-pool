@@ -110,12 +110,27 @@ export function BookieAdminPanel() {
   }
 
   function handleCreateCompetition() {
+    // Coerce to a safe non-negative integer (0 fallback) so a stray decimal /
+    // NaN never reaches `BigInt(...)` in the tx builder and throws.
+    const uint = (s: string): number => {
+      const n = Math.floor(Number(s));
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    };
+    const slot = (s: string): number | null => {
+      if (s.trim() === '') return null;
+      const n = Math.floor(Number(s));
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    };
+    const kickoffMs = (s: string): bigint => {
+      const t = s ? new Date(s).getTime() : 0;
+      return BigInt(Number.isFinite(t) && t > 0 ? t : 0);
+    };
     const parsedMatches: NewMatchInput[] = matches.map((m) => ({
-      round: Number(m.round) || 0,
-      homeSlot: m.homeSlot.trim() === '' ? null : Number(m.homeSlot),
-      awaySlot: m.awaySlot.trim() === '' ? null : Number(m.awaySlot),
-      kickoffMs: BigInt(m.kickoff ? new Date(m.kickoff).getTime() : 0),
-      weight: Number(m.weight) || 0,
+      round: uint(m.round),
+      homeSlot: slot(m.homeSlot),
+      awaySlot: slot(m.awaySlot),
+      kickoffMs: kickoffMs(m.kickoff),
+      weight: uint(m.weight),
     }));
     execute(
       'competition',
