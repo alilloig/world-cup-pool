@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import deployment from '@/config/deployment.json';
 import { POOL_STATE, formatMist, type PoolState } from '@/lib/sui';
 import { buildClaimTx, fetchClaimInfo, type ClaimInfo } from '@/lib/tx';
+import { showClaim } from '@/lib/visibility';
 
 interface ClaimButtonProps {
   pool: PoolState;
@@ -105,50 +106,52 @@ export function ClaimButton({ pool, onClaimed }: ClaimButtonProps) {
     }
   }
 
-  // Explain why the control is disabled (parity with on-chain aborts).
-  let hint: string | null = null;
-  if (!connected) hint = 'Connect a wallet to claim your prize.';
-  else if (!concluded) hint = 'Claims open once the pool has concluded.';
-  else if (info === undefined) hint = 'Reading your claim from chain…';
-  else if (info === null) hint = 'Could not read your claim from chain.';
-  else if (hasClaimed) hint = 'You have already claimed your prize.';
-  else if (claimableMist === 0n) hint = 'You have no prize to claim in this pool.';
+  // A read failure is the one ClaimButton-local concern (surface a note rather
+  // than silently hiding a possible payout); everything else routes through the
+  // centralized `showClaim` rule.
+  if (connected && concluded && info === null) {
+    return (
+      <section className="card">
+        <h3>Claim your prize</h3>
+        <p className="muted">
+          Could not read your claim from chain — refresh to retry.
+        </p>
+      </section>
+    );
+  }
+  // Hidden unless concluded + connected + this viewer has a payout record.
+  if (!showClaim(pool, connected, info) || !info) return null;
 
   const label = hasClaimed
     ? 'Claimed'
     : submitting
       ? 'Claiming…'
-      : claimableMist > 0n
-        ? `Claim · ${formatMist(claimableMist)} SUI`
-        : 'Claim';
+      : `Claim · ${formatMist(claimableMist)} SUI`;
 
   return (
-    <div className="claim">
+    <section className="card">
       <h3>Claim your prize</h3>
-      {info && (info.claimableMist > 0n || info.hasClaimed) ? (
-        <dl className="grid">
-          <dt>Claimable</dt>
-          <dd>{formatMist(info.claimableMist)} SUI</dd>
-          {info.rank !== null ? (
-            <>
-              <dt>Final rank</dt>
-              <dd>#{info.rank}</dd>
-            </>
-          ) : null}
-          <dt>Status</dt>
-          <dd>{info.hasClaimed ? 'Claimed' : 'Unclaimed'}</dd>
-        </dl>
-      ) : null}
+      <dl className="grid">
+        <dt>Claimable</dt>
+        <dd>{formatMist(info.claimableMist)} SUI</dd>
+        {info.rank !== null ? (
+          <>
+            <dt>Final rank</dt>
+            <dd>#{info.rank}</dd>
+          </>
+        ) : null}
+        <dt>Status</dt>
+        <dd>{info.hasClaimed ? 'Claimed' : 'Unclaimed'}</dd>
+      </dl>
       <button type="button" onClick={handleClaim} disabled={disabled}>
         {label}
       </button>
-      {hint ? <p className="muted">{hint}</p> : null}
       {submit.status === 'error' ? (
         <p className="error">Could not claim: {submit.message}</p>
       ) : null}
       {submit.status === 'success' ? (
         <p className="ok">Claimed — tx {submit.digest.slice(0, 10)}…</p>
       ) : null}
-    </div>
+    </section>
   );
 }

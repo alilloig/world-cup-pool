@@ -1,0 +1,41 @@
+[
+  {
+    "id": "R2-001",
+    "title": "ResultsForm duplicates the home/draw/away sentinels already exported by tx.ts",
+    "severity": "low",
+    "category": "simplicity",
+    "file": "frontend/src/components/ResultsForm.tsx",
+    "line_range": "26-29",
+    "description": "ResultsForm declares its own local WINNER_HOME=0 / WINNER_DRAW=1 / WINNER_AWAY=2 constants, but tx.ts already exports SELECTION_HOME=0 / SELECTION_DRAW=1 / SELECTION_AWAY=2 with the identical on-chain 0/1/2 home/draw/away encoding (BetForm.tsx imports exactly those). The submitted winner bytes feed the same move winner u8 vocabulary as a bet selection, so this is a second copy of one concept.",
+    "impact": "Two parallel constant sets for the same on-chain encoding must be kept in sync by hand. If the move winner encoding ever changes, one site can be updated and the other silently left wrong. A reader also has to confirm WINNER_* and SELECTION_* are actually the same values.",
+    "recommendation": "Import SELECTION_HOME/DRAW/AWAY (or a shared OUTCOME_* constant) from @/lib/tx instead of re-declaring WINNER_* in the component, so there is one source of truth for the 0/1/2 outcome vocabulary.",
+    "evidence": "const WINNER_HOME = 0;\nconst WINNER_DRAW = 1;\nconst WINNER_AWAY = 2;",
+    "confidence": "high"
+  },
+  {
+    "id": "R2-002",
+    "title": "NO_TEAM (u64::MAX) sentinel defined twice with two different literal forms",
+    "severity": "low",
+    "category": "simplicity",
+    "file": "frontend/src/lib/tx.ts",
+    "line_range": "176",
+    "description": "tx.ts defines NO_TEAM_SENTINEL = 18446744073709551615n while competition.ts independently defines NO_TEAM = 0xffffffffffffffffn. Both are the same u64::MAX value mirroring sources/competition.move NO_TEAM, written in two different bases in two modules, neither importing the other.",
+    "impact": "The decimal and hex literals encode the same number today but are hand-maintained copies; a future edit to one (or a typo in the long decimal form) can desync the seeding-write path from the slot-decode path with no compiler help. A reader must mentally evaluate both literals to confirm they match.",
+    "recommendation": "Define the no-team sentinel once (a single exported const, e.g. NO_TEAM_SENTINEL in a shared module) and import it in both tx.ts and competition.ts rather than re-literalling u64::MAX.",
+    "evidence": "export const NO_TEAM_SENTINEL = 18446744073709551615n;",
+    "confidence": "high"
+  },
+  {
+    "id": "R2-003",
+    "title": "all-resolved / pool-active conclude gating recomputed in both AdminPanel and ResultsForm",
+    "severity": "info",
+    "category": "simplicity",
+    "file": "frontend/src/components/ResultsForm.tsx",
+    "line_range": "90-101",
+    "description": "AdminPanel derives allResolved = currentRound >= totalRounds and poolActive = state === ACTIVE (lines 94-95), and ResultsForm independently derives the same two predicates (lines 90-91) from the same PoolState it is handed. The disabled-reason / can-submit and can-conclude logic each re-implement the lifecycle gate locally.",
+    "impact": "Low-risk duplication: the two components could drift in how they interpret the pool lifecycle (e.g. one updated to handle a new state, the other not). It also makes the gating rules harder to locate since they live in two component bodies rather than one helper next to POOL_STATE.",
+    "recommendation": "Lift the lifecycle predicates (e.g. poolIsActive(pool), allRoundsResolved(pool)) into @/lib/sui alongside currentRoundStatus and reuse them in both components, keeping a single definition of 'active' and 'all resolved'.",
+    "evidence": "const poolActive = pool.state === POOL_STATE.ACTIVE;\n  const allResolved = pool.currentRound >= pool.totalRounds;",
+    "confidence": "medium"
+  }
+]

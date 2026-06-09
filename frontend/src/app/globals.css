@@ -1,11 +1,118 @@
+/* ============================================================
+   Sui World Cup Pool — styled to the Sui Design System
+   Tokens & component language sourced from the Sui Design System
+   handoff (colors_and_type.css + component specimens).
+   Brand primary: Sui Blue #298DFF · Deep canvas: #00060F
+   ============================================================ */
+
+/* ---------- FONTS (self-hosted, see /public/fonts) ----------
+   Display = Twkeverett (licensed Regular cut, Inter Tight fallback)
+   Body    = Inter
+   Mono    = DM Mono (Twkeverett Mono substitute) */
+@font-face {
+  font-family: 'Twkeverett';
+  src: url('/fonts/Everett_Regular.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/Inter-Variable.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter Tight';
+  src: url('/fonts/InterTight-Variable.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'DM Mono';
+  src: url('/fonts/DMMono-Light.ttf') format('truetype');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'DM Mono';
+  src: url('/fonts/DMMono-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'DM Mono';
+  src: url('/fonts/DMMono-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  --bg: #0b1020;
-  --panel: #141b2e;
-  --border: #243049;
-  --text: #e6ecf5;
-  --muted: #93a0bd;
-  --ok: #4ade80;
-  --error: #f87171;
+  /* ---------- BRAND BLUE SCALE ---------- */
+  --sui-blue: #298dff;
+  --sui-blue-bright: #5ca9ff;
+  --sui-blue-lighter: #8fcbff;
+  --sui-blue-light: #ddf2ff;
+  --sui-blue-dark: #1759c4;
+  --sui-blue-darker: #002e6a;
+
+  /* ---------- CANVAS / INK (dark app surface) ---------- */
+  --sui-canvas: #00060f; /* signature near-black blue canvas */
+  --sui-card: #131518; /* dark surface / card base */
+  --sui-card-top: #222529; /* card gradient top */
+
+  /* ---------- STEEL / GRAY ---------- */
+  --sui-steel: #89919f;
+  --sui-fg2-dark: #c2c6cd;
+  --sui-fg3-dark: #89919f;
+  --sui-disabled: #343940;
+  --sui-line: rgba(255, 255, 255, 0.1); /* hairline on dark */
+
+  /* ---------- SEMANTIC (this app runs on the dark canvas) ---------- */
+  --bg: var(--sui-canvas);
+  --panel: var(--sui-card);
+  --border: var(--sui-line);
+  --text: #ffffff;
+  --muted: var(--sui-fg3-dark);
+  --accent: var(--sui-blue);
+  --accent-hover: var(--sui-blue-dark);
+  --link: var(--sui-blue);
+  --link-hover: var(--sui-blue-bright);
+  /* Sui maps info/success into the blue family — no green. Errors keep a
+     restrained red: failed transactions must stay clearly distinguishable in a
+     financial app (the one deliberate deviation from "blue + gray only"). */
+  --ok: var(--sui-blue-bright);
+  --error: #ff6b6b;
+
+  /* ---------- TYPE ---------- */
+  --font-display: 'Twkeverett', 'Inter Tight', 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* ---------- RADII ---------- */
+  --radius-sm: 0.25rem; /* inline code, chips */
+  --radius-md: 0.5rem; /* inputs, small cards */
+  --radius-lg: 0.75rem; /* cards */
+  --radius-xl: 1rem; /* feature cards */
+  --radius-pill: 2.25rem; /* buttons, search */
+
+  /* ---------- ELEVATION ---------- */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-glow: 0 8px 24px rgba(41, 141, 255, 0.15), 0 0 0 1px rgba(143, 203, 255, 0.4);
+
+  /* ---------- MOTION ---------- */
+  --ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast: 0.2s;
+  --dur-base: 0.3s;
+
+  /* ---------- BRAND GRADIENT ---------- */
+  --gradient-primary: linear-gradient(180deg, #00060f 0%, #1759c4 55%, #298dff 80%, #ddf2ff 100%);
+
   color-scheme: dark;
 }
 
@@ -19,38 +126,107 @@ body {
   padding: 0;
   background: var(--bg);
   color: var(--text);
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+  font-family: var(--font-body);
+  font-size: 0.9375rem; /* 15px — Sui base UI size */
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
+/* Subtle brand gradient wash anchored to the top of the page (the signature
+   black → blue motif), kept faint so content stays legible. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 420px;
+  background: radial-gradient(120% 100% at 50% -20%, rgba(41, 141, 255, 0.18) 0%, rgba(23, 89, 196, 0.06) 38%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ---------- HEADINGS (display family, tight tracking) ---------- */
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-weight: 500;
+}
+h2 {
+  font-size: 2rem;
+  letter-spacing: -0.03em;
+}
+h3 {
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+}
+h4 {
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
+}
+
+/* ============================================================
+   LAYOUT — topbar + content
+   ============================================================ */
 .topbar {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.25rem 2rem;
-  border-bottom: 1px solid var(--border);
+  padding: 1.125rem 2rem;
+  border-bottom: 1px solid var(--sui-line);
+  background: rgba(0, 6, 15, 0.72);
+  backdrop-filter: blur(10px);
+  position: sticky;
+  top: 0;
 }
 
 .topbar h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
   margin: 0;
 }
 
-.content {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 2rem;
+/* Sui droplet mark before the title (set in AppShell). */
+.topbar h1::before {
+  content: '';
+  width: 26px;
+  height: 26px;
+  background: url('/sui-droplet-blue.svg') center / contain no-repeat;
+  flex: none;
 }
 
+.content {
+  position: relative;
+  z-index: 1;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 2.5rem 2rem 4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* ============================================================
+   CARDS — flat dark surface + hairline + blue glow on hover
+   ============================================================ */
 .card {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 1.5rem;
+  background: linear-gradient(135deg, var(--sui-card-top) 0%, var(--sui-card) 100%);
+  border: 1px solid var(--sui-line);
+  border-radius: var(--radius-xl);
+  padding: 1.75rem;
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
 }
 
 .card.error {
@@ -61,22 +237,30 @@ body {
   margin-top: 0;
 }
 
+/* Definition grid (pool stats) */
 .grid {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.5rem 1.5rem;
-  margin: 1rem 0 1.5rem;
+  gap: 0.6rem 1.5rem;
+  margin: 1.25rem 0 0;
 }
 
 .grid dt {
   color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
 }
 
 .grid dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
 
+/* ============================================================
+   TEXT HELPERS
+   ============================================================ */
 .muted {
   color: var(--muted);
 }
@@ -85,8 +269,619 @@ body {
   color: var(--ok);
 }
 
+.error {
+  color: var(--error);
+}
+
 .footnote {
   margin-top: 1.5rem;
-  font-size: 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--sui-steel);
   word-break: break-all;
+}
+
+a {
+  color: var(--link);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+a:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+/* ============================================================
+   BUTTONS — pill, Sui Blue primary, calm hover
+   ============================================================ */
+button,
+.btn {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #fff;
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: 0.7rem 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+button:hover:not(:disabled),
+.btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+  box-shadow: 0 6px 18px rgba(41, 141, 255, 0.25);
+}
+
+button:active:not(:disabled),
+.btn:active:not(:disabled) {
+  background: var(--sui-blue-darker);
+  transform: translateY(1px);
+}
+
+button:focus-visible,
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--sui-canvas), 0 0 0 4px var(--sui-blue);
+}
+
+button:disabled,
+.btn:disabled {
+  background: var(--sui-disabled);
+  color: var(--sui-steel);
+  cursor: not-allowed;
+}
+
+/* ============================================================
+   FORM CONTROLS
+   ============================================================ */
+input[type='text'],
+input[type='number'],
+input:not([type]) {
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--sui-line);
+  border-radius: var(--radius-md);
+  padding: 0.65rem 0.85rem;
+  outline: none;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+input[type='text']:focus,
+input[type='number']:focus,
+input:not([type]):focus {
+  border-color: var(--sui-blue);
+  box-shadow: inset 0 0 0 1px var(--sui-blue);
+}
+
+/* Radio accents (bet / result picks) follow Sui Blue. */
+input[type='radio'] {
+  accent-color: var(--sui-blue);
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ============================================================
+   MATCHES + BET FORM
+   ============================================================ */
+.round {
+  margin-top: 1.5rem;
+}
+.round:first-of-type {
+  margin-top: 0.5rem;
+}
+.round > h3 {
+  margin: 0 0 0.75rem;
+}
+.round-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+/* Chips inside a heading should not inherit the display-font scale. */
+.round-head .status-chip {
+  font-family: var(--font-body);
+}
+
+/* Collapsible round header (progressive disclosure). Overrides the global
+   primary-pill button styling — it's a disclosure toggle, not an action. */
+.round-toggle {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--sui-line);
+  border-radius: 0;
+  margin: 0;
+  padding: 0.6rem 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  color: var(--text);
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.round-toggle:hover:not(:disabled) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--sui-blue-bright);
+}
+.round-toggle:active:not(:disabled) {
+  background: transparent;
+  transform: none;
+}
+.round-toggle-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  text-align: left;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+/* Chips / meta inside the toggle stay body-scale, not display-scale. */
+.round-toggle-label .status-chip,
+.round-toggle-label .muted {
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.chevron {
+  flex: none;
+  color: var(--sui-steel);
+  font-size: 0.9rem;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.chevron.open {
+  transform: rotate(90deg);
+}
+.round .match-list {
+  margin-top: 0.75rem;
+}
+.round > p {
+  margin-top: 0.6rem;
+}
+
+/* Single call-to-action banner (replaces per-match disabled hints). */
+.cta {
+  margin: 0 0 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(143, 203, 255, 0.35);
+  background: rgba(41, 141, 255, 0.1);
+  color: var(--sui-blue-bright);
+  font-size: 0.9375rem;
+}
+
+.match-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.match {
+  border: 1px solid var(--sui-line);
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.1rem;
+  background: rgba(255, 255, 255, 0.02);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.match:hover {
+  border-color: rgba(143, 203, 255, 0.4);
+  box-shadow: var(--shadow-glow);
+}
+
+/* Sportsbook-style match header: teams left, kickoff/meta right. */
+.match-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.match-teams {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-weight: 500;
+}
+.match-teams .team {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+.match-teams .vs {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sui-steel);
+}
+.match-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--sui-steel);
+}
+/* ResultsForm reuses .match-teams as plain inline text — keep its meta mono. */
+.match-teams .muted {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+/* ---------- FanDuel-style "odds" pick cells (1X2 / winner) ---------- */
+.picks {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.pick-cell {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 3.4rem;
+  padding: 0.55rem 0.5rem;
+  border: 1px solid var(--sui-line);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  user-select: none;
+  text-align: center;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+.pick-cell:hover:not(.settled) {
+  border-color: var(--sui-blue-lighter);
+  background: rgba(41, 141, 255, 0.1);
+  transform: translateY(-1px);
+}
+.pick-cell:focus-within {
+  outline: none;
+  border-color: var(--sui-blue);
+  box-shadow: 0 0 0 2px rgba(41, 141, 255, 0.35);
+}
+.pick-cell.selected {
+  background: var(--sui-blue);
+  border-color: var(--sui-blue);
+  box-shadow: 0 4px 14px rgba(41, 141, 255, 0.3);
+}
+.pick-cell.settled {
+  cursor: default;
+}
+.pick-mkt {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sui-steel);
+}
+.pick-name {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.pick-cell.selected .pick-mkt,
+.pick-cell.selected .pick-name {
+  color: #fff;
+}
+/* The native radio drives a11y/keyboard but the cell is the visual control. */
+.pick-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Legacy bet/result option rows (still used by the admin ResultsForm). */
+.bet-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  align-items: center;
+  margin-bottom: 0.6rem;
+}
+
+.bet-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.betform,
+.results-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* The bet / submit buttons can sit compact inside a match row. */
+.match button,
+.betform button {
+  align-self: flex-start;
+  padding: 0.5rem 1.1rem;
+  font-size: 0.9375rem;
+}
+
+/* ============================================================
+   SEEDING (admin next-round inputs)
+   ============================================================ */
+.seeding {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--sui-line);
+}
+.seeding > h4 {
+  margin: 0 0 0.4rem;
+}
+
+.seeding-slots {
+  display: flex;
+  gap: 1rem;
+}
+.seeding-slots label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.seeding-slots input {
+  width: 7rem;
+}
+
+/* ============================================================
+   STATUS PILLS / EYEBROWS — blue-family chips
+   ============================================================ */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sui-blue);
+}
+
+code,
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  background: rgba(41, 141, 255, 0.12);
+  color: var(--sui-blue-bright);
+  padding: 0.15em 0.4em;
+  border-radius: var(--radius-sm);
+}
+
+/* ============================================================
+   STATUS CHIPS (design-system chip/tag component, dark variant)
+   ============================================================ */
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--sui-line);
+  background: rgba(41, 141, 255, 0.1);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+  color: var(--text);
+}
+.status-chip::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  flex: none;
+}
+/* Live / open — solid Sui blue. */
+.status-chip.is-live {
+  background: var(--sui-blue);
+  border-color: var(--sui-blue);
+  color: #fff;
+}
+/* Resolved / concluded — blue-tint with brighter text. */
+.status-chip.is-done {
+  background: rgba(41, 141, 255, 0.12);
+  border-color: rgba(143, 203, 255, 0.4);
+  color: var(--sui-blue-bright);
+}
+/* Locked / configuring — neutral steel. */
+.status-chip.is-neutral {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--sui-line);
+  color: var(--sui-fg2-dark);
+}
+
+/* ============================================================
+   BRAND GRADIENT ACCENT (signature black → blue → pale motif)
+   ============================================================ */
+.brand-accent {
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(90deg, #00060f 0%, #1759c4 45%, #298dff 72%, #ddf2ff 100%);
+  margin: 0 0 1.25rem;
+  opacity: 0.9;
+}
+
+/* ============================================================
+   ADMIN FORMS (pool config + tournament builder)
+   ============================================================ */
+.pool-config,
+.bookie-create {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--sui-line);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.pool-config > h3,
+.bookie-create > h3 {
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.35rem 0;
+}
+.field .lbl,
+.lbl {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+textarea {
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--sui-line);
+  border-radius: var(--radius-md);
+  padding: 0.65rem 0.85rem;
+  outline: none;
+  resize: vertical;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+textarea:focus {
+  border-color: var(--sui-blue);
+  box-shadow: inset 0 0 0 1px var(--sui-blue);
+}
+
+input[type='datetime-local'] {
+  width: auto;
+  color-scheme: dark;
+}
+
+/* Dynamic builder rows (rounds / matches / bracket refs) */
+.builder-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+}
+.builder-row input[type='text'],
+.builder-row input[type='number'] {
+  width: auto;
+  flex: 0 1 auto;
+  min-width: 4.5rem;
+  padding: 0.4rem 0.6rem;
+}
+.builder-row input[type='text'] {
+  min-width: 9rem;
+  flex: 1 1 9rem;
+}
+
+.inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.inline-check input[type='checkbox'] {
+  accent-color: var(--sui-blue);
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Subtle add/remove buttons — not the heavy primary pill */
+.row-add,
+.row-remove {
+  background: transparent;
+  border: 1px solid var(--sui-line);
+  color: var(--muted);
+  padding: 0.35rem 0.7rem;
+  font-size: 0.8125rem;
+  align-self: flex-start;
+}
+.row-add:hover:not(:disabled),
+.row-remove:hover:not(:disabled) {
+  background: rgba(41, 141, 255, 0.12);
+  border-color: var(--sui-blue-lighter);
+  color: var(--sui-blue-bright);
+  box-shadow: none;
+}
+.row-remove {
+  padding: 0.3rem 0.55rem;
+  flex: none;
+}
+
+.created-list {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.created-list li {
+  word-break: break-all;
+  display: block;
+  background: rgba(41, 141, 255, 0.1);
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

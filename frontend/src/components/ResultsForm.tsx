@@ -1,7 +1,7 @@
 'use client';
 
-import { useDAppKit } from '@mysten/dapp-kit-react';
-import { useMemo, useState } from 'react';
+import { useDAppKit, useCurrentClient } from '@mysten/dapp-kit-react';
+import { useEffect, useMemo, useState } from 'react';
 
 import {
   type CompetitionData,
@@ -13,7 +13,9 @@ import { POOL_STATE, type PoolState } from '@/lib/sui';
 import {
   buildSubmitGroupResultsTx,
   buildSubmitKnockoutResultsTx,
+  fetchResolvedSlots,
   NO_TEAM_SENTINEL,
+  type ResolvedSlot,
 } from '@/lib/tx';
 
 interface ResultsFormProps {
@@ -60,6 +62,7 @@ const DISABLED_HINTS: Record<NonNullable<ResultsDisabledReason>, string> = {
  */
 export function ResultsForm({ pool, competition, onSubmitted }: ResultsFormProps) {
   const dAppKit = useDAppKit();
+  const client = useCurrentClient();
   const roundIdx = pool.currentRound;
   const knockout = roundIsKnockout(competition, roundIdx);
 
@@ -68,6 +71,33 @@ export function ResultsForm({ pool, competition, onSubmitted }: ResultsFormProps
     () => competition.matches.filter((m) => m.round === roundIdx),
     [competition, roundIdx],
   );
+
+  // For a knockout round the real teams come from the pool's seeded slots
+  // (the frozen competition still carries the no-team sentinel) — resolve them
+  // so the admin sees who actually plays instead of "TBD vs TBD".
+  const [resolvedSlots, setResolvedSlots] = useState<Map<number, ResolvedSlot>>(
+    new Map(),
+  );
+  useEffect(() => {
+    if (!knockout) {
+      setResolvedSlots(new Map());
+      return;
+    }
+    let cancelled = false;
+    fetchResolvedSlots(
+      client,
+      matches.map((m) => m.index),
+    )
+      .then((map) => {
+        if (!cancelled) setResolvedSlots(map);
+      })
+      .catch(() => {
+        if (!cancelled) setResolvedSlots(new Map());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, knockout, matches]);
 
   // Next-round match count — drives the group seeding vector length (2 slots
   // per next-round match). 0 when there is no next round (e.g. the Final).
@@ -80,10 +110,10 @@ export function ResultsForm({ pool, competition, onSubmitted }: ResultsFormProps
   const [winners, setWinners] = useState<(number | null)[]>(() =>
     matches.map(() => null),
   );
-  // Seeding is only meaningful for the group round; one text input per slot,
+  // Seeding is only meaningful for non-knockout rounds; one text input per slot,
   // empty = the no-team sentinel.
   const [seeding, setSeeding] = useState<string[]>(() =>
-    roundIdx === 0 ? Array.from({ length: nextRoundMatchCount * 2 }, () => '') : [],
+    !knockout ? Array.from({ length: nextRoundMatchCount * 2 }, () => '') : [],
   );
   const [submit, setSubmit] = useState<SubmitState>({ status: 'idle' });
 
@@ -122,33 +152,32 @@ export function ResultsForm({ pool, competition, onSubmitted }: ResultsFormProps
     const winnerBytes = winners.map((w) => w ?? WINNER_HOME);
     setSubmit({ status: 'submitting' });
     try {
-      const tx =
-        roundIdx === 0
-          ? buildSubmitGroupResultsTx({
-              packageId: deployment.packageId,
-              poolId: deployment.poolId,
-              capId: deployment.poolCap,
-              competitionId: deployment.competitionId,
-              coinType: deployment.pool.coinType,
-              roundIdx,
-              winners: winnerBytes,
-              // An empty slot becomes the no-team sentinel; a number is parsed
-              // as a team index (the chain re-asserts `entry < team_count`).
-              seeding: seeding.map((s) => {
-                const trimmed = s.trim();
-                if (trimmed === '') return NO_TEAM_SENTINEL;
-                return BigInt(trimmed);
-              }),
-            })
-          : buildSubmitKnockoutResultsTx({
-              packageId: deployment.packageId,
-              poolId: deployment.poolId,
-              capId: deployment.poolCap,
-              competitionId: deployment.competitionId,
-              coinType: deployment.pool.coinType,
-              roundIdx,
-              winners: winnerBytes,
-            });
+      const tx = !knockout
+        ? buildSubmitGroupResultsTx({
+            packageId: deployment.packageId,
+            poolId: deployment.poolId,
+            capId: deployment.poolCap,
+            competitionId: deployment.competitionId,
+            coinType: deployment.pool.coinType,
+            roundIdx,
+            winners: winnerBytes,
+            // An empty slot becomes the no-team sentinel; a number is parsed
+            // as a team index (the chain re-asserts `entry < team_count`).
+            seeding: seeding.map((s) => {
+              const trimmed = s.trim();
+              if (trimmed === '') return NO_TEAM_SENTINEL;
+              return BigInt(trimmed);
+            }),
+          })
+        : buildSubmitKnockoutResultsTx({
+            packageId: deployment.packageId,
+            poolId: deployment.poolId,
+            capId: deployment.poolCap,
+            competitionId: deployment.competitionId,
+            coinType: deployment.pool.coinType,
+            roundIdx,
+            winners: winnerBytes,
+          });
       const result = await dAppKit.signAndExecuteTransaction({ transaction: tx });
       if (result.FailedTransaction) {
         const message =
@@ -182,10 +211,20 @@ export function ResultsForm({ pool, competition, onSubmitted }: ResultsFormProps
         <p className="muted">This round has no scheduled matches.</p>
       ) : (
         <ul className="match-list">
-          {matches.map((m, i) => (
+          {matches.map((m, i) => {
+            const resolved = resolvedSlots.get(m.index);
+            const homeName =
+              resolved !== undefined
+                ? competition.teamNames[resolved.home] ?? m.homeName
+                : m.homeName;
+            const awayName =
+              resolved !== undefined
+                ? competition.teamNames[resolved.away] ?? m.awayName
+                : m.awayName;
+            return (
             <li key={m.index} className="match">
               <div className="match-teams">
-                {m.homeName || 'TBD'} vs {m.awayName || 'TBD'}
+                {homeName || 'TBD'} vs {awayName || 'TBD'}
                 <span className="muted"> · match #{m.index}</span>
               </div>
               <div
@@ -227,11 +266,12 @@ export function ResultsForm({ pool, competition, onSubmitted }: ResultsFormProps
                 </label>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 
-      {roundIdx === 0 ? (
+      {!knockout ? (
         <div className="seeding">
           <h4>Next-round seeding</h4>
           <p className="muted">

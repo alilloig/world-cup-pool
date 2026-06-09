@@ -65,26 +65,20 @@ export function RegisterButton({ pool, onRegistered }: RegisterButtonProps) {
     }
   }
 
-  // Explain to the user why the control is disabled (parity with on-chain aborts).
-  let hint: string | null = null;
-  if (!connected) hint = 'Connect a wallet to register.';
-  else if (alreadyRegistered) hint = 'You are already registered in this pool.';
-  else if (pool.state === POOL_STATE.CONFIGURING)
-    hint = 'Registration opens once the pool is activated.';
-  else if (pool.state === POOL_STATE.CONCLUDED) hint = 'This pool has concluded.';
-
-  const label = alreadyRegistered
-    ? 'Registered'
-    : submitting
-      ? 'Registering…'
-      : `Register · ${formatMist(pool.entryFeeMist)} SUI`;
+  // This control is only mounted by the caller (PoolView) when registration is
+  // actionable — connected · pool ACTIVE · not yet registered — so it no longer
+  // needs the not-connected / configuring / concluded disabled-hints (those
+  // states hide it entirely). The `disabled` guard above stays as a race
+  // backstop (e.g. pool refreshes to registered mid-render).
+  const label = submitting
+    ? 'Registering…'
+    : `Register · ${formatMist(pool.entryFeeMist)} SUI`;
 
   return (
     <div className="register">
       <button type="button" onClick={handleRegister} disabled={disabled}>
         {label}
       </button>
-      {hint ? <p className="muted">{hint}</p> : null}
       {submit.status === 'error' ? (
         <p className="error">Could not register: {submit.message}</p>
       ) : null}

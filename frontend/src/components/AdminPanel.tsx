@@ -1,18 +1,15 @@
 'use client';
 
-import {
-  useCurrentAccount,
-  useCurrentClient,
-  useDAppKit,
-} from '@mysten/dapp-kit-react';
-import { normalizeSuiAddress } from '@mysten/sui/utils';
-import { useEffect, useState } from 'react';
+import { useCurrentAccount, useDAppKit } from '@mysten/dapp-kit-react';
+import { useState } from 'react';
 
+import { PoolConfigForm } from '@/components/PoolConfigForm';
 import { ResultsForm } from '@/components/ResultsForm';
 import deployment from '@/config/deployment.json';
 import { type CompetitionData } from '@/lib/competition';
 import { POOL_STATE, type PoolState } from '@/lib/sui';
 import { buildConcludeTx } from '@/lib/tx';
+import { useCapOwnership } from '@/lib/useCapOwnership';
 
 interface AdminPanelProps {
   pool: PoolState;
@@ -20,16 +17,6 @@ interface AdminPanelProps {
   /** Called after any admin action so the parent can refresh state. */
   onChanged: () => void;
 }
-
-/**
- * PoolCap-ownership gate for the connected account.
- *  - `undefined` = not yet read / no account;
- *  - `null` = the owner read failed (treat as unknown — fall back to showing the
- *    panel with a caveat so the admin can still act, the chain re-asserts
- *    `EWrongCap`);
- *  - `boolean` = a definitive owner match / mismatch.
- */
-type CapOwnership = boolean | null | undefined;
 
 type SubmitState =
   | { status: 'idle' }
@@ -50,43 +37,10 @@ type SubmitState =
  * the on-chain `ENotAllResolved`/`ENotConcluded` aborts.
  */
 export function AdminPanel({ pool, competition, onChanged }: AdminPanelProps) {
-  const client = useCurrentClient();
   const account = useCurrentAccount();
   const dAppKit = useDAppKit();
-  const [isOwner, setIsOwner] = useState<CapOwnership>(undefined);
+  const isOwner = useCapOwnership(deployment.poolCap);
   const [submit, setSubmit] = useState<SubmitState>({ status: 'idle' });
-
-  // Read the PoolCap's owner and compare it to the connected account.
-  useEffect(() => {
-    if (!account) {
-      setIsOwner(undefined);
-      return;
-    }
-    let cancelled = false;
-    setIsOwner(undefined);
-    client.core
-      .getObject({ objectId: deployment.poolCap })
-      .then(({ object }) => {
-        if (cancelled) return;
-        const owner = object.owner;
-        if (owner && owner.$kind === 'AddressOwner') {
-          setIsOwner(
-            normalizeSuiAddress(owner.AddressOwner) ===
-              normalizeSuiAddress(account.address),
-          );
-        } else {
-          // Cap is not address-owned (shared/immutable/etc.) — unexpected; let
-          // the chain decide via `EWrongCap`.
-          setIsOwner(null);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setIsOwner(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [client, account]);
 
   // A non-owner (definitive `false`) sees no admin controls at all.
   if (!account || isOwner === false) return null;
@@ -130,9 +84,12 @@ export function AdminPanel({ pool, competition, onChanged }: AdminPanelProps) {
     }
   }
 
+  const configuring = pool.state === POOL_STATE.CONFIGURING;
+
   return (
     <section className="card">
-      <h2>Admin</h2>
+      <h2>Pool admin</h2>
+      <p className="eyebrow">PoolCap holder</p>
       {isOwner === undefined ? (
         <p className="muted">Checking PoolCap ownership…</p>
       ) : isOwner === null ? (
@@ -142,21 +99,34 @@ export function AdminPanel({ pool, competition, onChanged }: AdminPanelProps) {
         </p>
       ) : null}
 
-      <ResultsForm key={pool.currentRound} pool={pool} competition={competition} onSubmitted={onChanged} />
+      {configuring ? (
+        // CONFIGURING phase: fee / distribution / activate.
+        <PoolConfigForm pool={pool} onChanged={onChanged} />
+      ) : (
+        // ACTIVE / CONCLUDED phase: submit results + conclude.
+        <>
+          <ResultsForm
+            key={pool.currentRound}
+            pool={pool}
+            competition={competition}
+            onSubmitted={onChanged}
+          />
 
-      <div className="conclude">
-        <h3>Conclude pool</h3>
-        <button type="button" onClick={handleConclude} disabled={!canConclude}>
-          {submitting ? 'Concluding…' : 'Conclude'}
-        </button>
-        {concludeHint ? <p className="muted">{concludeHint}</p> : null}
-        {submit.status === 'error' ? (
-          <p className="error">Could not conclude: {submit.message}</p>
-        ) : null}
-        {submit.status === 'success' ? (
-          <p className="ok">Pool concluded — tx {submit.digest.slice(0, 10)}…</p>
-        ) : null}
-      </div>
+          <div className="conclude">
+            <h3>Conclude pool</h3>
+            <button type="button" onClick={handleConclude} disabled={!canConclude}>
+              {submitting ? 'Concluding…' : 'Conclude'}
+            </button>
+            {concludeHint ? <p className="muted">{concludeHint}</p> : null}
+            {submit.status === 'error' ? (
+              <p className="error">Could not conclude: {submit.message}</p>
+            ) : null}
+            {submit.status === 'success' ? (
+              <p className="ok">Pool concluded — tx {submit.digest.slice(0, 10)}…</p>
+            ) : null}
+          </div>
+        </>
+      )}
     </section>
   );
 }

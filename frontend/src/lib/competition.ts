@@ -61,7 +61,18 @@ function asBool(v: unknown): boolean {
  * tolerate all and never throw. Returns "" when undecodable.
  */
 function decodeName(v: unknown): string {
-  if (typeof v === 'string') return v;
+  if (typeof v === 'string') {
+    // gRPC json projection encodes vector<u8> fields as base64 strings.
+    try {
+      const bytes = Uint8Array.from(atob(v), (c) => c.charCodeAt(0));
+      const text = new TextDecoder().decode(bytes);
+      // Accept only if result looks like printable text (not binary garbage).
+      if (text.length > 0 && !/[\x00-\x08\x0e-\x1f\x7f]/.test(text)) return text;
+    } catch {
+      // not valid base64 — fall through and return raw string
+    }
+    return v;
+  }
   if (Array.isArray(v)) {
     try {
       const bytes = Uint8Array.from(v.map((b) => asNumber(b) & 0xff));
