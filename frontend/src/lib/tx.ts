@@ -298,6 +298,263 @@ export function buildConcludeTx(args: BuildConcludeTxArgs): Transaction {
   return tx;
 }
 
+/* ============================================================
+   POOL CONFIGURATION (PoolCap-gated, CONFIGURING phase)
+   ============================================================ */
+
+/** Common fields for the PoolCap-gated pool-config builders. */
+interface PoolCapTxBase {
+  packageId: string;
+  poolId: string;
+  /** The PoolCap object id (asserted `cap.pool_id == id(pool)` on chain). */
+  capId: string;
+  /** The pool's coin type (e.g. `0x2::sui::SUI`). */
+  coinType: string;
+}
+
+/**
+ * Set the entry fee (in MIST) — `pool::set_entry_fee<T>(pool, cap, fee)`.
+ * PoolCap-gated; on chain it aborts unless the pool is CONFIGURING and no one
+ * has registered yet (`ENotConfiguring` / `ERegistrationStarted`).
+ */
+export function buildSetEntryFeeTx(
+  args: PoolCapTxBase & { feeMist: bigint },
+): Transaction {
+  const { packageId, poolId, capId, coinType, feeMist } = args;
+  const tx = new Transaction();
+  tx.moveCall({
+    target: `${packageId}::pool::set_entry_fee`,
+    typeArguments: [coinType],
+    arguments: [tx.object(poolId), tx.object(capId), tx.pure.u64(feeMist)],
+  });
+  return tx;
+}
+
+/**
+ * Set the prize distribution in basis points — `pool::set_distribution`.
+ * The chain requires 1..=`max_tiers` entries summing to exactly 10_000
+ * (`ETierCount` / `EBadDistribution`), CONFIGURING, pre-registration.
+ */
+export function buildSetDistributionTx(
+  args: PoolCapTxBase & { sharesBps: number[] },
+): Transaction {
+  const { packageId, poolId, capId, coinType, sharesBps } = args;
+  const tx = new Transaction();
+  tx.moveCall({
+    target: `${packageId}::pool::set_distribution`,
+    typeArguments: [coinType],
+    arguments: [
+      tx.object(poolId),
+      tx.object(capId),
+      tx.pure.vector('u64', sharesBps.map((b) => BigInt(b))),
+    ],
+  });
+  return tx;
+}
+
+/**
+ * Set entry fee AND distribution in a single PTB (both PoolCap-gated, both
+ * CONFIGURING + pre-registration) — one wallet approval for the full config.
+ */
+export function buildConfigurePoolTx(
+  args: PoolCapTxBase & { feeMist: bigint; sharesBps: number[] },
+): Transaction {
+  const { packageId, poolId, capId, coinType, feeMist, sharesBps } = args;
+  const tx = new Transaction();
+  tx.moveCall({
+    target: `${packageId}::pool::set_entry_fee`,
+    typeArguments: [coinType],
+    arguments: [tx.object(poolId), tx.object(capId), tx.pure.u64(feeMist)],
+  });
+  tx.moveCall({
+    target: `${packageId}::pool::set_distribution`,
+    typeArguments: [coinType],
+    arguments: [
+      tx.object(poolId),
+      tx.object(capId),
+      tx.pure.vector('u64', sharesBps.map((b) => BigInt(b))),
+    ],
+  });
+  return tx;
+}
+
+/**
+ * Activate the pool — `pool::activate(pool, cap, clock)`. Moves CONFIGURING →
+ * ACTIVE (round 0 opens). The chain requires a non-empty, positive-sum
+ * distribution first (`ENoDistribution`).
+ */
+export function buildActivateTx(args: PoolCapTxBase): Transaction {
+  const { packageId, poolId, capId, coinType } = args;
+  const tx = new Transaction();
+  tx.moveCall({
+    target: `${packageId}::pool::activate`,
+    typeArguments: [coinType],
+    arguments: [tx.object(poolId), tx.object(capId), tx.object(SUI_CLOCK_OBJECT_ID)],
+  });
+  return tx;
+}
+
+/**
+ * Create a fresh pool for a competition — `pool::create_pool<T>(competition)`
+ * returns a PoolCap, which the PTB transfers to `recipient` (the new pool is
+ * shared inside `create_pool`). Permissionless on chain, but surfaced under the
+ * tournament-admin (BookieCap) section as the natural "spin up a pool" step.
+ */
+export function buildCreatePoolTx(args: {
+  packageId: string;
+  competitionId: string;
+  coinType: string;
+  recipient: string;
+}): Transaction {
+  const { packageId, competitionId, coinType, recipient } = args;
+  const tx = new Transaction();
+  const cap = tx.moveCall({
+    target: `${packageId}::pool::create_pool`,
+    typeArguments: [coinType],
+    arguments: [tx.object(competitionId)],
+  });
+  tx.transferObjects([cap], tx.pure.address(normalizeSuiAddress(recipient)));
+  return tx;
+}
+
+/* ============================================================
+   COMPETITION CREATION (BookieCap-gated)
+   ============================================================ */
+
+/** A round in a new competition. */
+export interface NewRoundInput {
+  name: string;
+  knockout: boolean;
+}
+
+/** A match in a new competition. Slots are team indices, or `null` = no-team. */
+export interface NewMatchInput {
+  round: number;
+  homeSlot: number | null;
+  awaySlot: number | null;
+  kickoffMs: bigint;
+  weight: number;
+}
+
+/** A bracket reference: winner of `fromMatch` seeds `toSlot` of `toMatch`. */
+export interface NewBracketInput {
+  fromMatch: number;
+  toMatch: number;
+  toSlot: number;
+}
+
+/** Arguments for {@link buildCreateCompetitionTx}. */
+export interface BuildCreateCompetitionTxArgs {
+  packageId: string;
+  /** The BookieCap object id (asserted by the move signature's `&BookieCap`). */
+  bookieCapId: string;
+  teamNames: string[];
+  rounds: NewRoundInput[];
+  matches: NewMatchInput[];
+  brackets: NewBracketInput[];
+}
+
+const textBytes = (s: string): number[] => Array.from(new TextEncoder().encode(s));
+
+/** A newly-created object surfaced from a transaction's effects. */
+export interface CreatedObject {
+  objectId: string;
+  /** Owner kind: `AddressOwner` | `Shared` | `Immutable` | … (best-effort). */
+  ownerKind: string;
+}
+
+/**
+ * Pull the freshly-created objects out of a dapp-kit `signAndExecuteTransaction`
+ * result (`result.Transaction.effects.changedObjects` with
+ * `idOperation === 'Created'`). Defensive — returns `[]` if the shape differs.
+ * Lets the tournament-admin surface the new Competition / Pool / PoolCap ids the
+ * operator needs to wire into `deployment.json`.
+ */
+export function createdObjectsFromResult(result: unknown): CreatedObject[] {
+  const changed = (result as Record<string, unknown> | null)?.Transaction;
+  const effects = (changed as Record<string, unknown> | undefined)?.effects;
+  const list = (effects as Record<string, unknown> | undefined)?.changedObjects;
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((c) => (c as Record<string, unknown>)?.idOperation === 'Created')
+    .map((c) => {
+      const rec = c as Record<string, unknown>;
+      const owner = rec.outputOwner as Record<string, unknown> | undefined;
+      return {
+        objectId: String(rec.objectId ?? ''),
+        ownerKind: String(owner?.$kind ?? owner?.kind ?? 'Unknown'),
+      };
+    })
+    .filter((c) => c.objectId.startsWith('0x'));
+}
+
+/**
+ * Build the full `competition::create_competition` PTB from structured input:
+ * one `new_team` / `new_round` / `new_match` / `new_bracket_ref` call per item,
+ * each collected into a typed `vector` via `makeMoveVec`, then frozen by
+ * `create_competition`. A `null` match slot becomes the on-chain no-team
+ * sentinel (`competition::no_team()`).
+ */
+export function buildCreateCompetitionTx(
+  args: BuildCreateCompetitionTxArgs,
+): Transaction {
+  const { packageId, bookieCapId, teamNames, rounds, matches, brackets } = args;
+  const tx = new Transaction();
+
+  const noTeam = () =>
+    tx.moveCall({ target: `${packageId}::competition::no_team` });
+
+  const teamEls = teamNames.map((name) =>
+    tx.moveCall({
+      target: `${packageId}::competition::new_team`,
+      arguments: [tx.pure.vector('u8', textBytes(name))],
+    }),
+  );
+  const roundEls = rounds.map((r) =>
+    tx.moveCall({
+      target: `${packageId}::competition::new_round`,
+      arguments: [tx.pure.vector('u8', textBytes(r.name)), tx.pure.bool(r.knockout)],
+    }),
+  );
+  const matchEls = matches.map((m) =>
+    tx.moveCall({
+      target: `${packageId}::competition::new_match`,
+      arguments: [
+        tx.pure.u64(BigInt(m.round)),
+        m.homeSlot === null ? noTeam() : tx.pure.u64(BigInt(m.homeSlot)),
+        m.awaySlot === null ? noTeam() : tx.pure.u64(BigInt(m.awaySlot)),
+        tx.pure.u64(m.kickoffMs),
+        tx.pure.u64(BigInt(m.weight)),
+      ],
+    }),
+  );
+  const bracketEls = brackets.map((b) =>
+    tx.moveCall({
+      target: `${packageId}::competition::new_bracket_ref`,
+      arguments: [
+        tx.pure.u64(BigInt(b.fromMatch)),
+        tx.pure.u64(BigInt(b.toMatch)),
+        tx.pure.u64(BigInt(b.toSlot)),
+      ],
+    }),
+  );
+
+  tx.moveCall({
+    target: `${packageId}::competition::create_competition`,
+    arguments: [
+      tx.object(bookieCapId),
+      tx.makeMoveVec({ type: `${packageId}::competition::Team`, elements: teamEls }),
+      tx.makeMoveVec({ type: `${packageId}::competition::Round`, elements: roundEls }),
+      tx.makeMoveVec({ type: `${packageId}::competition::Match`, elements: matchEls }),
+      tx.makeMoveVec({
+        type: `${packageId}::competition::BracketRef`,
+        elements: bracketEls,
+      }),
+    ],
+  });
+  return tx;
+}
+
 /** Arguments for {@link buildClaimTx}. */
 export interface BuildClaimTxArgs {
   packageId: string;
@@ -521,5 +778,69 @@ export async function fetchExistingBets(
   } catch {
     return result;
   }
+  return result;
+}
+
+/** A knockout match's resolved team slots (team indices into `teamNames`). */
+export interface ResolvedSlot {
+  matchIdx: number;
+  home: number;
+  away: number;
+}
+
+/**
+ * Resolve the populated team slots for knockout matches from the POOL (not the
+ * competition). Knockout matchups are seeded into `pool.slots` by the admin's
+ * group results and auto-populated for later rounds via bracket refs, so the
+ * frozen `Competition` still carries the no-team sentinel for them — only the
+ * pool knows who actually plays. Reads `pool::populated_slot` for slots 0/1 of
+ * each match; that getter ABORTS (`ESlotNotPopulated`) for a not-yet-seeded
+ * match, so each match is simulated independently and an aborting (unseeded)
+ * match is simply omitted (the caller falls back to "TBD"). All reads run in
+ * parallel and never throw — a failed read just yields no entry for that match.
+ */
+export async function fetchResolvedSlots(
+  client: SuiGrpcClient,
+  matchIdxs: number[],
+): Promise<Map<number, ResolvedSlot>> {
+  const result = new Map<number, ResolvedSlot>();
+  if (matchIdxs.length === 0) return result;
+
+  await Promise.all(
+    matchIdxs.map(async (matchIdx) => {
+      try {
+        const tx = new Transaction();
+        for (const which of [0, 1]) {
+          tx.moveCall({
+            target: `${deployment.packageId}::pool::populated_slot`,
+            typeArguments: [deployment.pool.coinType],
+            arguments: [
+              tx.object(deployment.poolId),
+              tx.pure.u64(BigInt(matchIdx)),
+              tx.pure.u64(BigInt(which)),
+            ],
+          });
+        }
+        const res = await client.core.simulateTransaction({
+          transaction: tx,
+          checksEnabled: false,
+          include: { commandResults: true },
+        });
+        const cmds = res.commandResults;
+        const homeRaw = cmds?.[0]?.returnValues?.[0]?.bcs;
+        const awayRaw = cmds?.[1]?.returnValues?.[0]?.bcs;
+        // A populated match returns both slots; if either is missing the
+        // simulation aborted (unseeded) — leave the match unresolved.
+        if (!homeRaw || !awayRaw) return;
+        result.set(matchIdx, {
+          matchIdx,
+          home: Number(bcs.U64.parse(homeRaw)),
+          away: Number(bcs.U64.parse(awayRaw)),
+        });
+      } catch {
+        // Unseeded match (ESlotNotPopulated) or read error — omit it.
+      }
+    }),
+  );
   return result;
 }

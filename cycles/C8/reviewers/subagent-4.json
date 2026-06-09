@@ -1,0 +1,41 @@
+[
+  {
+    "id": "R4-001",
+    "title": "ResultsForm winners/seeding state never resets when the round advances",
+    "severity": "high",
+    "category": "sui-move-idioms",
+    "file": "frontend/src/components/ResultsForm.tsx",
+    "line_range": "67-117",
+    "description": "`winners` and `seeding` are seeded with lazy useState initializers derived from the current round's `matches` and `nextRoundMatchCount`. Lazy initializers run ONLY on first mount. AdminPanel mounts ResultsForm with no `key` tied to the round, and there is no useEffect that resets these arrays when `pool.currentRound` changes. After a successful submit, onSubmitted->onChanged->loadPool refreshes pool state and currentRound increments, but `matches` recomputes via useMemo (new length, e.g. 12 group matches -> 16 R32 matches) while `winners` keeps the previous round's length and stale picks. The radio `checked={winners[i] === ...}` and `allWinnersChosen = winners.every(...)` then operate on a misaligned array against the new matches.",
+    "impact": "After the admin submits round 0, the form for round 1 shows stale/incorrectly-sized winner state: extra matches have no controllable selection, `allWinnersChosen` can be satisfied or blocked spuriously, and the submitted `winners` vector can have the wrong length/values -> on-chain `EBadResults`. The admin must reload the page between every round to recover, which the e2e admin flow (E-005 'observe the next round') will hit.",
+    "recommendation": "Reset winners/seeding when the round changes: either give ResultsForm a `key={roundIdx}` at the AdminPanel mount site (cleanest React idiom for full state reset), or add a `useEffect([roundIdx, matches.length, nextRoundMatchCount])` that re-initializes both arrays. Same fix keeps the dapp-kit refetch-driven data flow consistent across rounds.",
+    "evidence": "const [winners, setWinners] = useState<(number | null)[]>(() =>\n    matches.map(() => null),\n  );",
+    "confidence": "high"
+  },
+  {
+    "id": "R4-002",
+    "title": "Post-tx refresh re-reads fullnode instead of using returned effects; may read stale state",
+    "severity": "low",
+    "category": "sui-move-idioms",
+    "file": "frontend/src/components/AdminPanel.tsx",
+    "line_range": "117-126",
+    "description": "After `dAppKit.signAndExecuteTransaction` resolves (it already returns parsed effects via TransactionResultWithEffects), the handlers immediately call `onChanged()`/`onClaimed()` which re-fetch pool state through the gRPC fullnode. The fullnode read is not guaranteed to reflect the just-executed transaction yet, so the refreshed view can momentarily show pre-tx state. dapp-kit-core's idiomatic pattern is to either drive UI updates from the returned effects or wait on the digest before refetching.",
+    "impact": "The admin/claim UI can briefly render stale pot/round/claim state right after a successful submit, conclude, or claim — confusing during the e2e happy-path (E-005/E-007) where the next-round-populated / pot-decreased assertions run immediately after confirmation.",
+    "recommendation": "Either thread `result.Transaction.effects` into the refresh, or await the executed digest (e.g. waitForTransaction / poll for the digest) before calling the refresh callback. This is a pre-existing project pattern (C6/C7) so fix once at the PoolView refresh layer rather than per-component.",
+    "evidence": "const result = await dAppKit.signAndExecuteTransaction({ transaction: tx });\n      if (result.FailedTransaction) {\n        ...\n      }\n      setSubmit({ status: 'success', digest: result.Transaction.digest });\n      onChanged();",
+    "confidence": "medium"
+  },
+  {
+    "id": "R4-003",
+    "title": "ClaimButton effect depends on whole `pool` object, refetching claim info on every parent re-render",
+    "severity": "low",
+    "category": "sui-move-idioms",
+    "file": "frontend/src/components/ClaimButton.tsx",
+    "line_range": "47-69",
+    "description": "The claim-eligibility effect lists `pool` (the whole object) in its dependency array. PoolView re-creates the `pool` object on each loadPool refresh, so the effect re-runs and fires fresh `fetchClaimInfo` simulate round-trips even when nothing claim-relevant changed. The only fields the effect actually needs are the connected account and `concluded` (pool.state).",
+    "impact": "Redundant simulateTransaction calls (up to 3 per run) against the fullnode on every pool refresh once concluded; minor extra latency/RPC load, no correctness impact. Notable only because each ClaimInfo read fans out to two-or-three simulate calls.",
+    "recommendation": "Depend on a stable scalar instead of the object: `[client, account, concluded]` (or `pool.state`). Refetch claim info explicitly via the onClaimed callback after a claim rather than reactively on every pool identity change.",
+    "evidence": "  }, [client, account, concluded, pool]);",
+    "confidence": "medium"
+  }
+]

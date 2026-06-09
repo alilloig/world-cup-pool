@@ -4,6 +4,7 @@ import { useCurrentAccount, useCurrentClient } from '@mysten/dapp-kit-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { AdminPanel } from '@/components/AdminPanel';
+import { BookieAdminPanel } from '@/components/BookieAdminPanel';
 import { ClaimButton } from '@/components/ClaimButton';
 import { MatchList } from '@/components/MatchList';
 import { RegisterButton } from '@/components/RegisterButton';
@@ -17,11 +18,14 @@ import {
   fetchPoolState,
   formatMist,
   isRegistered,
+  POOL_STATE,
   roundStatusLabel,
   stateLabel,
   type PoolState,
+  type RoundStatus,
 } from '@/lib/sui';
 import { fetchViewerScore } from '@/lib/tx';
+import { showRegister } from '@/lib/visibility';
 
 type LoadState =
   | { status: 'loading' }
@@ -32,6 +36,20 @@ type LoadState =
 function formatDistribution(bps: number[]): string {
   if (bps.length === 0) return '—';
   return bps.map((b) => `${b / 100}%`).join(' / ');
+}
+
+/** Status-chip variant for the pool lifecycle (design-system chip component). */
+function lifecycleChipClass(state: number): string {
+  if (state === POOL_STATE.ACTIVE) return 'is-live';
+  if (state === POOL_STATE.CONCLUDED) return 'is-done';
+  return 'is-neutral';
+}
+
+/** Status-chip variant for the current round status. */
+function roundChipClass(status: RoundStatus | 'CONFIGURING'): string {
+  if (status === 'OPEN') return 'is-live';
+  if (status === 'RESOLVED') return 'is-done';
+  return 'is-neutral';
 }
 
 export function PoolView() {
@@ -132,12 +150,21 @@ export function PoolView() {
     <>
       <section className="card">
         <h2>Demo Pool</h2>
+        <div className="brand-accent" />
         <dl className="grid">
           <dt>Lifecycle</dt>
-          <dd>{stateLabel(pool.state)}</dd>
+          <dd>
+            <span className={`status-chip ${lifecycleChipClass(pool.state)}`}>
+              {stateLabel(pool.state)}
+            </span>
+          </dd>
 
           <dt>Round status</dt>
-          <dd>{roundStatusLabel(status)}</dd>
+          <dd>
+            <span className={`status-chip ${roundChipClass(status)}`}>
+              {roundStatusLabel(status)}
+            </span>
+          </dd>
 
           <dt>Round</dt>
           <dd>
@@ -158,31 +185,34 @@ export function PoolView() {
         </dl>
 
         <h3>Your status</h3>
-        {account ? (
+        {/* Show only what's actionable for this viewer + pool state. */}
+        {!account ? (
+          <p className="muted">Connect a wallet to join the pool.</p>
+        ) : registered ? (
           <div>
             <p>
-              {registered ? (
-                <span className="ok">Registered in this pool.</span>
+              <span className="ok">You&apos;re registered in this pool.</span>
+            </p>
+            <p>
+              Your score:{' '}
+              {score === undefined ? (
+                <span className="muted">reading…</span>
+              ) : score === null ? (
+                <span className="muted">unavailable</span>
               ) : (
-                <span className="muted">Connected, not registered yet.</span>
+                <span className="ok">{score.toString()}</span>
               )}
             </p>
-            {registered ? (
-              <p>
-                Your score:{' '}
-                {score === undefined ? (
-                  <span className="muted">reading…</span>
-                ) : score === null ? (
-                  <span className="muted">unavailable</span>
-                ) : (
-                  <span className="ok">{score.toString()}</span>
-                )}
-              </p>
-            ) : null}
+          </div>
+        ) : showRegister(pool, true, false) ? (
+          <div>
+            <p className="muted">Connected — register to join the pool.</p>
             <RegisterButton pool={pool} onRegistered={loadPool} />
           </div>
+        ) : pool.state === POOL_STATE.CONFIGURING ? (
+          <p className="muted">Registration opens once the pool is activated.</p>
         ) : (
-          <p className="muted">Connect a wallet to see your registration status.</p>
+          <p className="muted">This pool has concluded — registration is closed.</p>
         )}
 
         <p className="footnote muted">
@@ -191,13 +221,28 @@ export function PoolView() {
         </p>
       </section>
 
-      <MatchList pool={pool} />
+      {competition ? (
+        <MatchList pool={pool} competition={competition} />
+      ) : (
+        <section className="card">
+          <h2>Matches</h2>
+          <p className="muted">Loading matches from chain…</p>
+        </section>
+      )}
 
-      <ClaimButton pool={pool} onClaimed={loadPool} />
+      {/* Claim only exists once the pool has concluded; it self-hides further
+          unless the connected viewer actually has a payout to claim. */}
+      {pool.state === POOL_STATE.CONCLUDED ? (
+        <ClaimButton pool={pool} onClaimed={loadPool} />
+      ) : null}
 
       {competition ? (
         <AdminPanel pool={pool} competition={competition} onChanged={loadPool} />
       ) : null}
+
+      {/* Tournament admin — self-gates on BookieCap ownership, independent of
+          the configured pool/competition load. */}
+      <BookieAdminPanel />
     </>
   );
 }

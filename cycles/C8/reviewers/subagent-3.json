@@ -1,0 +1,30 @@
+{
+  "dimension": "simplicity",
+  "reviewer": 3,
+  "findings": [
+    {
+      "title": "WINNER_HOME/DRAW/AWAY re-implements the exported SELECTION_* sentinels",
+      "file": "frontend/src/components/ResultsForm.tsx",
+      "line": 27,
+      "severity": "low",
+      "detail": "ResultsForm declares local `const WINNER_HOME = 0; WINNER_DRAW = 1; WINNER_AWAY = 2;` with the exact same 0/1/2 encoding and home/draw/away semantics already exported from lib/tx.ts as SELECTION_HOME/SELECTION_DRAW/SELECTION_AWAY (the on-chain outcome byte and the bet-selection byte share the same encoding — both are a u8 0=HOME/1=DRAW/2=AWAY fed to the same move layer). BetForm (the C7 sibling) reuses the SELECTION_* exports rather than re-declaring them, so re-defining them here under a parallel name set diverges from the established idiom and creates a second place to keep the magic numbers in sync. Mild caveat: the names do document intent ('winner' vs 'bet selection'), and a reviewer could reasonably argue the rename aids readability — hence low, not medium.",
+      "suggested_fix": "Import SELECTION_HOME/SELECTION_DRAW/SELECTION_AWAY (and optionally the `Selection` type) from '@/lib/tx' and use them directly, matching BetForm; or, if the 'winner' naming is preferred for the admin context, alias them (`const WINNER_HOME = SELECTION_HOME; ...`) so there is a single source of truth for the 0/1/2 encoding."
+    },
+    {
+      "title": "NO_TEAM u64::MAX sentinel now defined three times across the frontend",
+      "file": "frontend/src/lib/tx.ts",
+      "line": 176,
+      "severity": "low",
+      "detail": "tx.ts adds `NO_TEAM_SENTINEL = 18446744073709551615n` (decimal u64::MAX) while competition.ts:41 already has `const NO_TEAM = 0xffffffffffffffffn` (hex u64::MAX) for the same on-chain sentinel — the same value written in two different notations in two modules. competition.ts's NO_TEAM is module-private so tx.ts cannot import it as-is, but having the same magic value mirrored under two names/notations is exactly the kind of drift hazard a shared const avoids (a future change to one is easy to miss in the other). Low because both are correct today and each is documented with a clear comment.",
+      "suggested_fix": "Export a single canonical `NO_TEAM` (u64::MAX as bigint) from one module — e.g. keep `NO_TEAM_SENTINEL` in tx.ts and have competition.ts import it (or vice-versa) — and delete the duplicate literal so the sentinel is defined once. Pick one notation (decimal or 0x hex) for consistency."
+    },
+    {
+      "title": "signAndExecute + FailedTransaction handling and the SubmitState union are copy-pasted across all tx components (pre-existing idiom)",
+      "file": "frontend/src/components/ResultsForm.tsx",
+      "line": 31,
+      "severity": "low",
+      "detail": "The 4-variant `SubmitState` union (idle/submitting/error/success) and the ~15-line `signAndExecuteTransaction` -> `result.FailedTransaction` -> set error / set success(digest) -> onChanged() try/catch block are repeated verbatim in ResultsForm, ClaimButton, and AdminPanel (this cycle) — and were already inlined identically in RegisterButton and BetForm in C7. Per the established codebase idiom this duplication is NOT new and C7 chose to inline rather than extract a hook, so matching it here is the right call and I am flagging it only as a documentation/low note, not a defect. If a future cleanup pass wants to DRY this, the natural extraction is a `useSubmitState()` hook (returning `{ submit, run }`) wrapping the dApp-kit call + FailedTransaction branch; doing so would touch all five components, so it is a follow-up rather than a C8 finding.",
+      "suggested_fix": "No change required for C8 (matches C7). Optional follow-up: extract a shared `useTxSubmit` hook in lib/ that owns the SubmitState union and the signAndExecute/FailedTransaction try-catch, and adopt it across RegisterButton, BetForm, ResultsForm, ClaimButton, and AdminPanel in a single dedicated refactor cycle."
+    }
+  ]
+}

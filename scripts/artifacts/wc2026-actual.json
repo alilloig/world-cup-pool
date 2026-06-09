@@ -1,0 +1,13 @@
+{
+  "packageId": "0x4524ba294efec1f9be04a49f6b5452e999e01ce3340c9830da85809c7c09483a",
+  "competitionId": "0x53f6a8b94b9eeeaf9cf777f63b3bed3505ce99155c2738cf25091b7cb9d9a2e3",
+  "poolId": "0xe141c0e1f4ebf9c30af94e978054de16b5226bb3182cbfb61bec6e2ce281f15c",
+  "poolCap": "0xdd78b3674593b3636c9f8f9a15d05de62d72917e9257265140cbb28f3bd14a66",
+  "bookieCap": "0x0b0dccde717584a7d3be491a51739dea552049d03ab965fc670bf06589bf1758",
+  "upgradeCap": "{\n  \"id\": \"0x75cb44f5933527e8e5e201bdea0bd38b3c95ca34848291b38be06215585b236b\",\n  \"custody\": \"0xfa48ce61314393474915fa05cb757810a6b8aab1c3c11b4b1d265b4cdccd9bed (publisher / deployer address)\"\n}",
+  "meta": {
+    "source": "openfootball/worldcup.json 2026",
+    "teams": 48,
+    "matches": 104
+  }
+}

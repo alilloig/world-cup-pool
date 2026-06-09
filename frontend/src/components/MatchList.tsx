@@ -3,12 +3,11 @@
 import { useCurrentAccount, useCurrentClient } from '@mysten/dapp-kit-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { BetForm, type BetDisabledReason } from '@/components/BetForm';
+import { BetForm } from '@/components/BetForm';
 import {
   type CompetitionData,
   type CompetitionMatch,
   earliestKickoffMs,
-  fetchCompetition,
   roundIsKnockout,
   roundName,
 } from '@/lib/competition';
@@ -18,23 +17,22 @@ import {
   roundStatus,
   roundStatusLabel,
   type PoolState,
-  type RoundStatus,
 } from '@/lib/sui';
 import {
   fetchExistingBets,
+  fetchResolvedSlots,
   type ExistingBet,
+  type ResolvedSlot,
   type Selection,
   WINDOW_CLOSE_LEAD_MS,
 } from '@/lib/tx';
+import { canBetOnRound } from '@/lib/visibility';
 
 interface MatchListProps {
   pool: PoolState;
+  /** Loaded competition (fetched once by the parent — avoids a duplicate read). */
+  competition: CompetitionData;
 }
-
-type LoadState =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'ready'; competition: CompetitionData };
 
 /**
  * Whether a round's betting window has closed, mirroring the on-chain guard
@@ -63,61 +61,78 @@ function groupByRound(competition: CompetitionData): Map<number, CompetitionMatc
   return groups;
 }
 
+/** Status-chip variant class for a round status. */
+function roundChip(status: ReturnType<typeof roundStatus>): string {
+  if (status === 'OPEN') return 'is-live';
+  if (status === 'RESOLVED') return 'is-done';
+  return 'is-neutral';
+}
+
 /**
- * AC-006/012 match list: every round labelled with its derived status
- * (`roundStatus`), each match showing a `BetForm`. The bet control is enabled
- * only for the OPEN round, an unexpired window, a registered viewer, and a match
- * the viewer has not yet bet on — every other case renders disabled with a
- * reason (mirroring the on-chain aborts). Reads are best-effort: a competition
- * read failure shows a notice instead of crashing; a bets read failure falls
- * back to locally-tracked post-submit state with the chain guard as backstop.
+ * Match list with progressive disclosure (AC-006/012). Only the focus round (the
+ * current/open round, clamped) is expanded; the rest collapse to a compact,
+ * click-to-expand summary so a 100-match tournament isn't a flat wall. Bet
+ * controls render ONLY where betting is actually possible for the connected,
+ * registered viewer on the open round (or read-only when they've already bet);
+ * spectators and non-bettable rounds show read-only match lines plus a single
+ * top-of-card call-to-action — nothing is shown disabled "just in case".
  */
-export function MatchList({ pool }: MatchListProps) {
+export function MatchList({ pool, competition }: MatchListProps) {
   const client = useCurrentClient();
   const account = useCurrentAccount();
-  const [state, setState] = useState<LoadState>({ status: 'loading' });
-  // Viewer's existing bets (matchIdx -> ExistingBet), seeded from chain + updated
-  // locally on each successful submit so the control disables immediately.
+  // Viewer's existing bets (matchIdx -> ExistingBet) for the open round, seeded
+  // from chain + updated locally on each successful submit.
   const [bets, setBets] = useState<Map<number, ExistingBet>>(new Map());
   // A monotonically-updated "now" so window-close transitions re-render.
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  // Knockout matchups resolved from `pool.slots` (matchIdx -> team indices).
+  const [resolvedSlots, setResolvedSlots] = useState<Map<number, ResolvedSlot>>(
+    new Map(),
+  );
 
   const registered = account ? isRegistered(pool, account.address) : false;
   const poolActive = pool.state === POOL_STATE.ACTIVE;
 
-  // Load the competition once (per client).
-  useEffect(() => {
-    let cancelled = false;
-    setState({ status: 'loading' });
-    fetchCompetition(client)
-      .then((result) => {
-        if (cancelled) return;
-        if (result.available) setState({ status: 'ready', competition: result.competition });
-        else setState({ status: 'error', message: result.reason });
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        const message = err instanceof Error ? err.message : 'Failed to read competition';
-        setState({ status: 'error', message });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [client]);
+  const grouped = useMemo(() => groupByRound(competition), [competition]);
+  const roundIdxs = useMemo(
+    () => [...grouped.keys()].sort((a, b) => a - b),
+    [grouped],
+  );
+  // The round to expand by default: the current/open round, clamped into range
+  // (CONFIGURING → first round; CONCLUDED → last round; ACTIVE → open round).
+  const lastRoundIdx = roundIdxs.length ? roundIdxs[roundIdxs.length - 1] : 0;
+  const focusRound = Math.min(pool.currentRound, lastRoundIdx);
 
-  // Tick the clock so window-close disabling stays live without a manual reload.
+  // Which rounds are expanded. Defaults to the focus round; refocuses when the
+  // pool advances a round, while leaving manual toggles alone in between.
+  const [expanded, setExpanded] = useState<Set<number>>(
+    () => new Set([focusRound]),
+  );
+  useEffect(() => {
+    setExpanded(new Set([focusRound]));
+  }, [focusRound]);
+
+  const toggleRound = useCallback((roundIdx: number) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(roundIdx)) next.delete(roundIdx);
+      else next.add(roundIdx);
+      return next;
+    });
+  }, []);
+
+  // Tick the clock so window-close transitions stay live without a manual reload.
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 15_000);
     return () => clearInterval(id);
   }, []);
 
-  // Open-round match indices — the only ones whose existing bets matter for the UI.
+  // Open-round match indices — the only ones whose existing bets matter.
   const openMatchIdxs = useMemo(() => {
-    if (state.status !== 'ready') return [];
-    return state.competition.matches
+    return competition.matches
       .filter((m) => m.round === pool.currentRound)
       .map((m) => m.index);
-  }, [state, pool.currentRound]);
+  }, [competition, pool.currentRound]);
 
   // Seed existing bets for the open round from chain (graceful on failure).
   useEffect(() => {
@@ -138,6 +153,32 @@ export function MatchList({ pool }: MatchListProps) {
     };
   }, [client, account, registered, openMatchIdxs]);
 
+  // Indices of all knockout matches — teams come from the pool's seeded slots.
+  const knockoutMatchIdxs = useMemo(() => {
+    return competition.matches
+      .filter((m) => roundIsKnockout(competition, m.round))
+      .map((m) => m.index);
+  }, [competition]);
+
+  // Resolve seeded knockout matchups from chain; re-run as rounds advance.
+  useEffect(() => {
+    if (knockoutMatchIdxs.length === 0) {
+      setResolvedSlots(new Map());
+      return;
+    }
+    let cancelled = false;
+    fetchResolvedSlots(client, knockoutMatchIdxs)
+      .then((map) => {
+        if (!cancelled) setResolvedSlots(map);
+      })
+      .catch(() => {
+        if (!cancelled) setResolvedSlots(new Map());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, knockoutMatchIdxs, pool.currentRound]);
+
   const handleBetPlaced = useCallback((matchIdx: number, selection: Selection) => {
     setBets((prev) => {
       const next = new Map(prev);
@@ -146,105 +187,116 @@ export function MatchList({ pool }: MatchListProps) {
     });
   }, []);
 
-  if (state.status === 'loading') {
-    return <p className="muted">Loading matches from chain…</p>;
-  }
-  if (state.status === 'error') {
+  if (roundIdxs.length === 0) {
     return (
-      <div className="card error">
-        <strong>Could not read the competition.</strong>
-        <p className="muted">{state.message}</p>
-      </div>
+      <section className="card">
+        <h2>Matches</h2>
+        <p className="muted">This competition has no scheduled matches yet.</p>
+      </section>
     );
   }
 
-  const { competition } = state;
-  const grouped = groupByRound(competition);
-  const roundIdxs = [...grouped.keys()].sort((a, b) => a - b);
-
-  if (roundIdxs.length === 0) {
-    return <p className="muted">This competition has no scheduled matches yet.</p>;
-  }
+  // A single call-to-action instead of a disabled control on every match —
+  // shown only while registration-to-bet is actually possible (pool ACTIVE).
+  const showBetCta = poolActive && !registered;
+  const ctaText = !account
+    ? 'Connect your wallet and register in the pool to place bets.'
+    : 'Register in the pool to place bets.';
 
   return (
     <section className="card">
       <h2>Matches</h2>
-      {!poolActive ? (
-        <p className="muted">
-          Betting is unavailable while the pool is{' '}
-          {pool.state === POOL_STATE.CONFIGURING ? 'being configured' : 'concluded'}.
-        </p>
-      ) : !account ? (
-        <p className="muted">Connect a wallet to place bets.</p>
-      ) : !registered ? (
-        <p className="muted">Register in the pool to place bets.</p>
-      ) : null}
+      {showBetCta ? <p className="cta">{ctaText}</p> : null}
 
       {roundIdxs.map((roundIdx) => {
         const status = roundStatus(pool.state, pool.currentRound, roundIdx);
         const knockout = roundIsKnockout(competition, roundIdx);
         const closed = windowClosed(competition, roundIdx, nowMs);
         const matches = grouped.get(roundIdx) ?? [];
+        const isExpanded = expanded.has(roundIdx);
+        const canBet = canBetOnRound({
+          poolActive,
+          registered,
+          roundStatus: status,
+          windowClosed: closed,
+        });
+        // Surface the closed-window reason once per round (for the participant on
+        // the open round) rather than repeating it under every match.
+        const windowClosedNote =
+          status === 'OPEN' && poolActive && registered && closed;
 
         return (
           <div key={roundIdx} className="round">
-            <h3>
-              {roundName(competition, roundIdx)}{' '}
-              <span className="muted">· {roundStatusLabel(status)}</span>
-              {knockout ? <span className="muted"> · knockout</span> : null}
-            </h3>
-            <ul className="match-list">
-              {matches.map((m) => {
-                const existing = bets.get(m.index);
-                const reason = betDisabledReason({
-                  poolActive,
-                  connected: account !== null,
-                  registered,
-                  roundStatus: status,
-                  windowClosed: closed,
-                  alreadyBet: existing?.hasBet ?? false,
-                });
-                return (
-                  <li key={m.index} className="match">
-                    <div className="match-teams">
-                      {(m.homeName || 'TBD')} vs {(m.awayName || 'TBD')}
-                      <span className="muted"> · match #{m.index}</span>
-                    </div>
-                    <BetForm
-                      matchIdx={m.index}
-                      knockout={knockout}
-                      disabledReason={reason}
-                      existingSelection={existing?.selection ?? null}
-                      onBetPlaced={handleBetPlaced}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
+            <button
+              type="button"
+              className="round-toggle"
+              aria-expanded={isExpanded}
+              onClick={() => toggleRound(roundIdx)}
+            >
+              <span className="round-toggle-label">
+                {roundName(competition, roundIdx)}
+                <span className={`status-chip ${roundChip(status)}`}>
+                  {roundStatusLabel(status)}
+                </span>
+                {knockout ? <span className="muted">knockout</span> : null}
+                <span className="muted">
+                  · {matches.length} {matches.length === 1 ? 'match' : 'matches'}
+                </span>
+              </span>
+              <span className={`chevron ${isExpanded ? 'open' : ''}`} aria-hidden>
+                ▸
+              </span>
+            </button>
+
+            {isExpanded ? (
+              <>
+                {windowClosedNote ? (
+                  <p className="muted">
+                    The betting window for this round has closed.
+                  </p>
+                ) : null}
+                <ul className="match-list">
+                  {matches.map((m) => {
+                    const existing = bets.get(m.index);
+                    const hasBet = existing?.hasBet ?? false;
+                    // For knockout matches the real teams live in the pool's
+                    // seeded slots; fall back to competition names (→ "TBD").
+                    const resolved = resolvedSlots.get(m.index);
+                    const homeName =
+                      resolved !== undefined
+                        ? competition.teamNames[resolved.home] ?? m.homeName
+                        : m.homeName;
+                    const awayName =
+                      resolved !== undefined
+                        ? competition.teamNames[resolved.away] ?? m.awayName
+                        : m.awayName;
+                    // Render a bet control only where it's meaningful: the
+                    // viewer can bet now, or has already bet (read-only pick).
+                    const showBet = canBet || hasBet;
+                    return (
+                      <li key={m.index} className="match">
+                        <div className="match-teams">
+                          {homeName || 'TBD'} vs {awayName || 'TBD'}
+                          <span className="muted"> · match #{m.index}</span>
+                        </div>
+                        {showBet ? (
+                          <BetForm
+                            matchIdx={m.index}
+                            knockout={knockout}
+                            disabledReason={hasBet ? 'already-bet' : null}
+                            existingSelection={existing?.selection ?? null}
+                            onBetPlaced={handleBetPlaced}
+                          />
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            ) : null}
           </div>
         );
       })}
     </section>
   );
-}
-
-/**
- * Resolve the single most relevant disabled reason for a match's bet control,
- * in the same precedence the on-chain `place_bet` asserts them: registration →
- * already-bet → round-open → window. Returns `null` when betting is allowed.
- */
-function betDisabledReason(args: {
-  poolActive: boolean;
-  connected: boolean;
-  registered: boolean;
-  roundStatus: RoundStatus;
-  windowClosed: boolean;
-  alreadyBet: boolean;
-}): BetDisabledReason {
-  if (!args.poolActive) return 'pool-inactive';
-  if (!args.connected || !args.registered) return 'unregistered';
-  if (args.alreadyBet) return 'already-bet';
-  if (args.roundStatus !== 'OPEN') return 'round-locked';
-  if (args.windowClosed) return 'window-closed';
-  return null;
 }

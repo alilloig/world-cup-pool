@@ -8,6 +8,7 @@ import {
 import { normalizeSuiAddress } from '@mysten/sui/utils';
 import { useEffect, useState } from 'react';
 
+import { PoolConfigForm } from '@/components/PoolConfigForm';
 import { ResultsForm } from '@/components/ResultsForm';
 import deployment from '@/config/deployment.json';
 import { type CompetitionData } from '@/lib/competition';
@@ -130,9 +131,12 @@ export function AdminPanel({ pool, competition, onChanged }: AdminPanelProps) {
     }
   }
 
+  const configuring = pool.state === POOL_STATE.CONFIGURING;
+
   return (
     <section className="card">
-      <h2>Admin</h2>
+      <h2>Pool admin</h2>
+      <p className="eyebrow">PoolCap holder</p>
       {isOwner === undefined ? (
         <p className="muted">Checking PoolCap ownership…</p>
       ) : isOwner === null ? (
@@ -142,21 +146,34 @@ export function AdminPanel({ pool, competition, onChanged }: AdminPanelProps) {
         </p>
       ) : null}
 
-      <ResultsForm key={pool.currentRound} pool={pool} competition={competition} onSubmitted={onChanged} />
+      {configuring ? (
+        // CONFIGURING phase: fee / distribution / activate.
+        <PoolConfigForm pool={pool} onChanged={onChanged} />
+      ) : (
+        // ACTIVE / CONCLUDED phase: submit results + conclude.
+        <>
+          <ResultsForm
+            key={pool.currentRound}
+            pool={pool}
+            competition={competition}
+            onSubmitted={onChanged}
+          />
 
-      <div className="conclude">
-        <h3>Conclude pool</h3>
-        <button type="button" onClick={handleConclude} disabled={!canConclude}>
-          {submitting ? 'Concluding…' : 'Conclude'}
-        </button>
-        {concludeHint ? <p className="muted">{concludeHint}</p> : null}
-        {submit.status === 'error' ? (
-          <p className="error">Could not conclude: {submit.message}</p>
-        ) : null}
-        {submit.status === 'success' ? (
-          <p className="ok">Pool concluded — tx {submit.digest.slice(0, 10)}…</p>
-        ) : null}
-      </div>
+          <div className="conclude">
+            <h3>Conclude pool</h3>
+            <button type="button" onClick={handleConclude} disabled={!canConclude}>
+              {submitting ? 'Concluding…' : 'Conclude'}
+            </button>
+            {concludeHint ? <p className="muted">{concludeHint}</p> : null}
+            {submit.status === 'error' ? (
+              <p className="error">Could not conclude: {submit.message}</p>
+            ) : null}
+            {submit.status === 'success' ? (
+              <p className="ok">Pool concluded — tx {submit.digest.slice(0, 10)}…</p>
+            ) : null}
+          </div>
+        </>
+      )}
     </section>
   );
 }

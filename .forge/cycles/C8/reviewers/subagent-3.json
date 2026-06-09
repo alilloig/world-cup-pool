@@ -1,0 +1,28 @@
+[
+  {
+    "id": "R3-001",
+    "title": "Admin panel fails open to any wallet when PoolCap owner read fails",
+    "severity": "low",
+    "category": "security",
+    "file": "frontend/src/components/AdminPanel.tsx",
+    "line_range": "83-92, 136-145",
+    "description": "When the getObject read of the PoolCap owner rejects (network/RPC error) or the cap is not AddressOwner, isOwner is set to null and the panel renders the ResultsForm + Conclude controls to ANY connected account with only a textual caveat. Only a definitive false hides the controls. The frontend authz gate is therefore fail-open, not fail-closed.",
+    "impact": "A non-admin can reach and attempt every admin action (submit results, conclude) whenever the cap-owner read transiently fails. The on-chain EWrongCap assert (sources/pool.move:411,464,504) rejects the actual transaction, so funds/state are not at risk; the exposure is a misleading UI that invites a wasted, guaranteed-to-abort signing attempt and weakens the UI's role as a defense-in-depth layer.",
+    "recommendation": "Fail closed: on a null/failed cap-owner read, hide the admin controls (or render them disabled) rather than showing them enabled, given the connected account's address is already known and could be compared once a retry succeeds. Reserve the caveat-only render for the genuinely-ambiguous non-AddressOwner case.",
+    "evidence": "if (!account || isOwner === false) return null;",
+    "confidence": "medium"
+  },
+  {
+    "id": "R3-002",
+    "title": "Claim eligibility trusts simulate result that returns null on chain-read failure",
+    "severity": "info",
+    "category": "security",
+    "file": "frontend/src/components/ClaimButton.tsx",
+    "line_range": "71-80, 128-141",
+    "description": "Claim gating derives claimableMist/hasClaimed from fetchClaimInfo, which returns null on any read failure; the component then treats null as claimableMist=0n and disables the button. This is correctly fail-closed for the claim action. Noting for completeness that the displayed claim figures are advisory only and the real claim-once / non-winner / pre-conclusion guards are the on-chain ENothingToClaim/EAlreadyClaimed/ENotConcluded aborts.",
+    "impact": "No security exposure: the claim PTB transfers the returned Coin only to the connected sender (buildClaimTx normalizeSuiAddress(sender)), so a tampered or stale UI cannot redirect funds, double-claim, or claim for a non-winner — the chain rejects all of these. Recorded as an observation, no action implied.",
+    "recommendation": "No change required. If desired, surface the null read-failure state distinctly from a genuine zero-share so a user does not misread a transient RPC failure as 'no prize'.",
+    "evidence": "const claimableMist = info ? info.claimableMist : 0n;",
+    "confidence": "high"
+  }
+]

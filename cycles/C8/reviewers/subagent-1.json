@@ -1,0 +1,54 @@
+[
+  {
+    "id": "R1-001",
+    "title": "ResultsForm winner/seeding state never resets when current round advances",
+    "severity": "medium",
+    "category": "correctness",
+    "file": "frontend/src/components/ResultsForm.tsx",
+    "line_range": "61-117",
+    "description": "winners and seeding are seeded with lazy useState initializers (matches.map(()=>null) / roundIdx===0?...:[]), which run only on mount. After a successful submit, onSubmitted -> onChanged -> loadPool refreshes the pool and pool.currentRound advances; matches is recomputed via useMemo for the new round, but winners keeps the previous round's array (size and values). ResultsForm is rendered without a key tied to roundIdx and has no useEffect to re-sync state, so it does not remount.",
+    "impact": "After submitting one round the still-mounted form shows the next round's matches but indexes winners[i] into a stale array. allWinnersChosen is computed over the old array, so the admin can submit while winnerBytes carries the previous round's selections under the new roundIdx. For this seeded FIFA bracket adjacent rounds differ in match count (group~72, R32=16, R16=8, QF=4, SF=2, Final=1) so the on-chain length check EBadResults aborts the tx — but the admin sees a confusing pre-filled/miscounted form and a failing submission. For any competition with two same-count adjacent rounds it would submit WRONG winners in a tx that passes.",
+    "recommendation": "Force a remount or state reset on round change: render <ResultsForm key={pool.currentRound} .../> in AdminPanel, or add a useEffect([roundIdx]) that resets winners to matches.map(()=>null) and seeding to the round-0 default.",
+    "evidence": "const [winners, setWinners] = useState<(number | null)[]>(() =>\n    matches.map(() => null),\n  );",
+    "confidence": "high"
+  },
+  {
+    "id": "R1-002",
+    "title": "Group-vs-knockout result builder keyed on roundIdx===0 instead of knockout flag",
+    "severity": "low",
+    "category": "correctness",
+    "file": "frontend/src/components/ResultsForm.tsx",
+    "line_range": "63-151",
+    "description": "ResultsForm chooses buildSubmitGroupResultsTx vs buildSubmitKnockoutResultsTx purely by `roundIdx === 0`, and only renders the seeding inputs / Draw option for round 0. The on-chain submitters instead gate on competition.round_is_knockout(round_idx) (EWrongRoundKind). The component already computes `knockout = roundIsKnockout(competition, roundIdx)` but does not use it to pick the builder.",
+    "impact": "Coupling is correct only because this seeded competition has exactly one non-knockout round at index 0. Any competition with a non-knockout round at index>0 (or a group round not at index 0) would call the knockout builder, hit the on-chain EWrongRoundKind abort, and (for a real group round) omit the required next-round seeding. The contracts are spec'd as generic, so this is a latent correctness coupling.",
+    "recommendation": "Drive the builder selection and the seeding/Draw UI from `knockout` (roundIsKnockout) rather than `roundIdx === 0`, matching the on-chain round_is_knockout guard.",
+    "evidence": "roundIdx === 0\n          ? buildSubmitGroupResultsTx({",
+    "confidence": "high"
+  },
+  {
+    "id": "R1-003",
+    "title": "Claim permanently disabled for a legitimate winner on a transient claim-info read failure",
+    "severity": "low",
+    "category": "correctness",
+    "file": "frontend/src/components/ClaimButton.tsx",
+    "line_range": "70-116",
+    "description": "When fetchClaimInfo rejects or returns null, info becomes null, so claimableMist falls back to 0n and the claim button is disabled (claimableMist === 0n). There is no retry or manual override; the user only sees the hint 'Could not read your claim from chain.' A funded winner is thus blocked from claiming whenever the read path fails, even though the on-chain claim would succeed.",
+    "impact": "AC-010 requires a funded participant to be able to pull their share. A transient gRPC/simulate failure on the read path leaves a legitimate winner unable to attempt the claim from the UI with no recovery short of a full reload.",
+    "recommendation": "On info === null, either allow the claim attempt (let the chain's ENothingToClaim/EAlreadyClaimed be the gate) or offer an explicit Retry that re-runs fetchClaimInfo, rather than silently disabling the only claim path.",
+    "evidence": "const claimableMist = info ? info.claimableMist : 0n;",
+    "confidence": "medium"
+  },
+  {
+    "id": "R1-004",
+    "title": "Conclude 'all rounds resolved' gate relies on currentRound>=totalRounds with no resolved-status confirmation",
+    "severity": "info",
+    "category": "correctness",
+    "file": "frontend/src/components/AdminPanel.tsx",
+    "line_range": "94-105",
+    "description": "AdminPanel derives allResolved = pool.currentRound >= pool.totalRounds to enable Conclude, mirroring the on-chain conclude assert (current_round >= total_rounds, ENotAllResolved). This is faithful to the contract: each submit_*_results advances current_round, so reaching total_rounds means the final round was resolved. The check is correct for this state machine; flagged only as a documentation/coupling note since there is no per-round RESOLVED field and the frontend trusts the pointer arithmetic.",
+    "impact": "No defect today — the derivation matches the on-chain semantics and conclude re-asserts. If a future contract change decoupled current_round advancement from resolution, this gate would silently drift.",
+    "recommendation": "Keep as-is; optionally add a comment cross-referencing pool.move:506 so the coupling is explicit and survives a contract refactor.",
+    "evidence": "const allResolved = pool.currentRound >= pool.totalRounds;",
+    "confidence": "high"
+  }
+]
